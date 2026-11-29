@@ -1,0 +1,2 @@
+# Config du dépôt : celle du worker, pour que tools/ l'utilise aussi sans --config.
+extend = "worker/pyproject.toml"
