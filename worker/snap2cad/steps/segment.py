@@ -10,8 +10,9 @@ masques) : les points 3D de la cible sont ceux dont les observations tombent dan
 fiables (cliquées, puis celles où la propagation s'accorde avec ces points). Une photo où la plupart des
 observations de ces points tombent hors du masque est perdue : la boîte de leur projection, élargie comme le
 masque déborde de ces points dans les photos fiables voisines, y devient une invite, comme un clic de correction,
-et la propagation est relancée. La relance est annulée si la photo reste perdue ou si les photos perdues ne
-diminuent pas. L'objet est traité jusqu'au bout avant la référence, jugée avec ses masques définitifs.
+et la propagation est relancée. La relance est annulée si elle perd d'autres photos, ou si elle ne rapproche
+pas la photo des points sans réduire les photos perdues. L'objet est traité jusqu'au bout avant la référence,
+jugée avec ses masques définitifs.
 
 Repli BiRefNet (objet saillant), pour l'objet seulement : BiRefNet détoure chaque photo avant SAM. S'il s'accorde
 avec le masque des photos cliquées (il détoure bien l'objet désigné), une photo où SAM et BiRefNet divergent, et
@@ -321,10 +322,11 @@ def run(
                 boxes[target][i], prompts[target][name] = box, [round(v, 1) for v in box]
                 before = dict(masks[target])
                 prompt_and_propagate()
-                # Relance gardée si la photo s'accorde ensuite avec les points et que les vues perdues diminuent.
-                _, judged = judge(target)
-                n_lost = sum(f < p["guide_lost"] for f in judged.values())
-                if judged.get(i, 0.0) < p["guide_lost"] or n_lost >= len(lost):
+                # Relance gardée si elle rapproche la photo des points ou réduit les vues perdues, sans en perdre
+                # d'autres. Plusieurs boîtes partielles se cumulent (pièce d'Ecoforms base : 0 -> 0,45 puis juste).
+                _, after = judge(target)
+                n_lost = sum(f < p["guide_lost"] for f in after.values())
+                if n_lost > len(lost) or (n_lost == len(lost) and after.get(i, 0.0) <= lost[i]):
                     # SAM suit chaque cible à part : les masques des autres cibles ne changent pas.
                     masks[target] = before
                     del boxes[target][i]
@@ -414,7 +416,7 @@ def run(
             "order": [Path(e["file"]).name for e in frames],
             "area_ratio": area,
             "guided_3d": prompts if guided else None,  # photos relancées avec une boîte reprojetée
-            "guided_3d_undone": undone if guided else None,  # relances annulées : sans gain (#105)
+            "guided_3d_undone": undone if guided else None,  # relances annulées (#105)
             # IoU SAM / BiRefNet sur les photos cliquées, et photos relancées avec la boîte BiRefNet
             "salient": {
                 "agree": None if salient_agree is None else round(salient_agree, 4),
