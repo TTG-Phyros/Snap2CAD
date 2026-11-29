@@ -55,6 +55,23 @@ def used_by_all_mb() -> float | None:
         return None
 
 
+def nvidia_memory_mb() -> tuple[float, float] | None:
+    """(total, occupé) en Mo sur le GPU 0 selon nvidia-smi, sans créer de contexte CUDA dans ce processus.
+
+    Pour les étapes qui lancent un binaire CUDA externe (COLMAP) : un contexte torch y gaspillerait ≈ 300 Mo.
+    shortcut: GPU 0 de nvidia-smi (ordre PCI) supposé être le CUDA 0 de COLMAP, à revoir pour plusieurs GPU.
+    """
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.total,memory.used", "--format=csv,noheader,nounits", "-i", "0"],
+            capture_output=True, text=True, timeout=10, check=True,
+        )  # fmt: skip
+        total, used = (float(v) for v in out.stdout.split(","))
+        return total, used
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def cap_cuda_memory() -> float:
     """Plafonne la VRAM du processus à (libre au premier appel − marge) et retourne ce plafond en Mo.
 
