@@ -28,6 +28,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: worker/uv.lock
       - run: uv sync --project worker --locked
-      - run: uv run --project worker ruff check --config worker/pyproject.toml worker tools
+      # ruff.toml à la racine reprend la config du worker, tools/ compris.
+      - run: uv run --project worker ruff check worker tools
+      - run: uv run --project worker ruff format --check worker tools
       # Les tests marqués gpu sont exclus par addopts ; ceux qui lisent datasets/ s'ignorent seuls.
       - run: uv run --project worker pytest worker

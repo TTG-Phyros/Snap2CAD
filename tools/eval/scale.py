@@ -152,7 +152,9 @@ def fit3d(fits: list[dict[str, Any]], ref: dict[str, Any], mm_per_unit: float) -
         "sigma_rel_pct": [round(scale.sigma_rel(ref["type"], f) * 100, 4)],  # jackknife ⊕ plancher
         "sigma_views_pct": np.round(np.atleast_1d(f["sigma_rel"]) * 100, 4).tolist(),  # jackknife seul
         # contrôles avec la table exacte (z = 0, monde en mm)
-        "checks": {k: c["value"] for k, c in scale.checks(ref["type"], f, np.array([0.0, 0, 1]), 0.0, s).items()},
+        "checks": {
+            k: c["value"] for k, c in scale.checks(ref["type"], f, np.array([0.0, 0, 1]), 0.0, s).items()
+        },
         "n_views": len(f["views"]),
         "rejected": f["rejected"],
         "rms_px_median": round(float(np.median([f["rms_px"][n] for n in f["views"]])), 4),
@@ -171,7 +173,11 @@ def step(proj: Path, scene: dict[str, Any], cams: dict[str, Any]) -> dict[str, A
     s, R, t = metrics.umeyama(src, metrics.camera_centers(np.array([cams[n][0] for n in names])))
     xyz, obj, on_ref = scale.sparse_points(rec, proj / "masks/object", proj / "masks/reference")
     table = ~(obj | on_ref)
-    ba = json.loads((proj / "ba_report.json").read_text("utf-8")) if (proj / "ba_report.json").is_file() else {}
+    ba = (
+        json.loads((proj / "ba_report.json").read_text("utf-8"))
+        if (proj / "ba_report.json").is_file()
+        else {}
+    )
     out: dict[str, Any] = {
         "n_points": len(xyz),
         "n_object": int(obj.sum()),

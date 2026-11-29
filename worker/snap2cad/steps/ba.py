@@ -84,7 +84,12 @@ def tracker_frames(paths: list[Path], affine: np.ndarray, hv: int, t: int) -> tu
 
 
 def predict(
-    root: Path, names: list[str], pred: dict[str, np.ndarray], hv: int, tp: dict[str, Any], info: device.DeviceInfo
+    root: Path,
+    names: list[str],
+    pred: dict[str, np.ndarray],
+    hv: int,
+    tp: dict[str, Any],
+    info: device.DeviceInfo,
 ) -> tuple[np.ndarray, ...]:
     """Suivis VGGSfM dans les images du tracker : (xy (S, P, 2), vis (S, P), xyz, rgb, aff, pic VRAM en Mo)."""
     # Profondeur et confiance VGGT complétées jusqu'au carré, comme les images du tracker.
@@ -92,7 +97,9 @@ def predict(
     points = unproject_depth_map_to_point_map(pred["depth"][..., None], pred["extrinsic"], pred["intrinsic"])
     points = np.pad(points, (*pad, (0, 0)))
     conf = np.pad(pred["depth_conf"], pad)
-    frames, aff = tracker_frames([root / "images" / n for n in names], pred["affine"], hv, tp["track_resolution"])
+    frames, aff = tracker_frames(
+        [root / "images" / n for n in names], pred["affine"], hv, tp["track_resolution"]
+    )
     images = torch.from_numpy(frames).to(info.device).permute(0, 3, 1, 2).float().div(255)
     device.reset_peak_memory(info)
     with tracks.offline(), torch.no_grad(), device.autocast(info):
@@ -192,7 +199,9 @@ def adjust(
     for i in constant:
         config.set_constant_cam_pose(i)
     cov = np.eye(3) * sigma**2
-    pp = {i: pycolmap.PosePrior(c, cov, pycolmap.PosePriorCoordinateSystem.CARTESIAN) for i, c in priors.items()}
+    pp = {
+        i: pycolmap.PosePrior(c, cov, pycolmap.PosePriorCoordinateSystem.CARTESIAN) for i, c in priors.items()
+    }
     pycolmap.create_pose_prior_bundle_adjuster(
         opts, pycolmap.PosePriorBundleAdjustmentOptions(), config, pp, rec
     ).solve()
@@ -259,7 +268,9 @@ def run(
 
     # Suivis en cache (≈ 4 min par série) : l'ajustement seul se relance quand ses paramètres changent.
     tp = {k: p[k] for k in TRACK_PARAMS}
-    tkey = project.inputs_hash(["images", "vggt/predictions.npz"], tp, {"vggt": versions["vggt"], "models": shas})
+    tkey = project.inputs_hash(
+        ["images", "vggt/predictions.npz"], tp, {"vggt": versions["vggt"], "models": shas}
+    )
     cache, peak, cached = root / TRACKS, None, None
     if cache.is_file():
         with np.load(cache) as d:
@@ -308,7 +319,9 @@ def run(
     c_vggt = centers(extr0)
     dist = float(np.median(np.linalg.norm(c_vggt - np.median(xyz, 0), axis=1)))
 
-    def solve(sigma: float) -> tuple[pycolmap.Reconstruction, dict[int, int], np.ndarray, list[dict[str, Any]]]:
+    def solve(
+        sigma: float,
+    ) -> tuple[pycolmap.Reconstruction, dict[int, int], np.ndarray, list[dict[str, Any]]]:
         """Ajustements successifs avec filtrage depuis les poses VGGT ; `sigma` > 0 : a priori de position sur les
         centres VGGT et poses VGGT figées pour les vues sous `min_observations`."""
         rec, ids = build(names, cams, cam_of, extr0, xy, mask0, xyz, rgb)
@@ -331,9 +344,13 @@ def run(
                 hold = np.flatnonzero(mask[:, mask.sum(0) >= 2].sum(1) < p["min_observations"])
                 extr[hold] = extr0[hold]
             rec, ids = build(names, cams_now, cam_of, extr, xy, mask, xyz_now, rgb)
-            adjust(rec, p["refine_principal_point"], r == 0 or not use_exif, priors, sigma, [i + 1 for i in hold])
+            adjust(
+                rec, p["refine_principal_point"], r == 0 or not use_exif, priors, sigma, [i + 1 for i in hold]
+            )
             err = errors(rec, ids, xy, mask)
-            rounds.append({"threshold_px": thr, "observations": int(np.isfinite(err).sum()), "after": stats(err)})
+            rounds.append(
+                {"threshold_px": thr, "observations": int(np.isfinite(err).sum()), "after": stats(err)}
+            )
             if r == 0 and not sigma:  # focale estimée sans l'EXIF : contrôle de cohérence
                 for c in cam_info:
                     c["focal_free"] = round(float(rec.cameras[c["id"]].focal_length), 2)
