@@ -148,5 +148,5 @@ Sans focale EXIF, seuls les seuils changent (rejet à 64 px, filtrage final à 1
 
 ## Suites
 
-- `ba` : vues faiblement reliées (séries `noir`, secteur sans photo) → #100.
+- `ba` : vues faiblement reliées (séries `noir`, secteur sans photo) → #100, traité dans [M3-ba-weak-views](M3-ba-weak-views.md).
 - `scale` : garde-fou de 1,5 px trop strict avec les poses `ba` actuelles → #101, lié à #51.
