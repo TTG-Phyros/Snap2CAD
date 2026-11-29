@@ -227,3 +227,23 @@ def test_guided_3d_relaunch_kept_only_if_view_agrees(tmp_path, monkeypatch, pred
     assert m[45:].all() if predictor is BoxPredictor else not m[30:].any()
     # Référence jugée (cachée ou non par l'objet) seulement une fois l'objet fini : masques définitifs.
     assert judged == sorted(judged) and judged[0] is False and judged[-1] is True
+
+
+def test_salient_relaunches_partial_sam_mask(tmp_path, monkeypatch):
+    """SAM ne prend que la moitié haute, BiRefNet toute la photo c.jpg : IoU 0,5, pas sous salient_lost, mais le masque
+    SAM est dans celui de BiRefNet (SAM partiel) : c.jpg est relancée avec la boîte BiRefNet (#105)."""
+    fake = FakePredictor()
+    monkeypatch.setattr(segment.sam_model, "load", lambda name, info: fake)
+    calls = []
+
+    def salient(net, rgb, info):
+        calls.append(1)
+        p = np.zeros(rgb.shape[:2])
+        (p[:30] if len(calls) % 3 else p)[:] = 1.0  # d'accord avec SAM sur b.jpg et a.jpg
+        return p
+
+    monkeypatch.setattr(segment.birefnet, "load", lambda name, info: None)
+    monkeypatch.setattr(segment.birefnet, "predict", salient)
+    clicks = {"object": [click("b.jpg", 40, 10)], "reference": [click("a.jpg", 8, 6)]}
+    res = segment.run(make_project(tmp_path), INFO, {"clicks": clicks})["result"]
+    assert res["salient"]["prompts"] == {"c.jpg": [0.0, 0.0, 80.0, 60.0]}

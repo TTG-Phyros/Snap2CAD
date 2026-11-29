@@ -8,13 +8,15 @@ puis revient vers le début.
 Repli guidé en 3D (risque R3, vues très espacées), si `sparse/` existe (étape `ba`, qui n'utilise pas les
 masques) : les points 3D de la cible sont ceux dont les observations tombent dans les masques des photos
 fiables (cliquées, puis celles où la propagation s'accorde avec ces points). Une photo où la plupart des
-observations de ces points tombent hors du masque est perdue : la boîte de leur projection y devient une
-invite, comme un clic de correction, et la propagation est relancée.
+observations de ces points tombent hors du masque est perdue : la boîte de leur projection, élargie comme le
+masque déborde de ces points dans les photos fiables voisines, y devient une invite, comme un clic de correction,
+et la propagation est relancée. La relance est annulée si la photo reste perdue ou si les photos perdues ne
+diminuent pas. L'objet est traité jusqu'au bout avant la référence, jugée avec ses masques définitifs.
 
 Repli BiRefNet (objet saillant), pour l'objet seulement : BiRefNet détoure chaque photo avant SAM. S'il s'accorde
 avec le masque des photos cliquées (il détoure bien l'objet désigné), une photo où SAM et BiRefNet divergent, et
-que la géométrie ne juge pas correcte, reçoit la boîte du masque BiRefNet comme invite. Utile surtout sans points
-`ba` sur l'objet (noir mat, uni).
+que la géométrie ne juge pas correcte, reçoit la boîte du masque BiRefNet comme invite. De même pour une photo où
+SAM ne prend qu'une partie du masque BiRefNet. Utile surtout sans points `ba` sur l'objet (noir mat, uni).
 """
 
 from __future__ import annotations
@@ -56,6 +58,7 @@ PARAMS: dict[str, Any] = {
     "salient_rounds": 3,  # relances BiRefNet au plus (objet) ; 0 : BiRefNet désactivé
     "salient_agree": 0.8,  # IoU SAM / BiRefNet minimale sur les photos cliquées pour se fier à BiRefNet
     "salient_lost": 0.5,  # IoU SAM / BiRefNet en dessous : photo relancée avec la boîte BiRefNet
+    "salient_inside": 0.95,  # part du masque SAM dans BiRefNet au-dessus : SAM partiel, relancé sous salient_agree
 }
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1 en pixels de la photo
 
@@ -337,12 +340,20 @@ def run(
             if tracks:
                 _, judged = lost_views(tracks, masks["object"], clicked["object"], p, None)
                 ok = {i for i, f in judged.items() if f >= p["guide_trust"]}
-            gap = {
-                i: x
-                for i in range(len(frames))
-                if i not in clicked["object"] | ok and Path(frames[i]["file"]).name not in salient_prompts
-                and salient[i].any() and (x := iou(masks["object"][i], salient[i])) < p["salient_lost"]
-            }  # fmt: skip
+            gap = {}
+            for i in range(len(frames)):
+                if (
+                    i in clicked["object"]
+                    or Path(frames[i]["file"]).name in salient_prompts
+                    or not salient[i].any()
+                ):
+                    continue
+                m, x = masks["object"][i], iou(masks["object"][i], salient[i])
+                # SAM dans BiRefNet : il n'a pris qu'une partie de l'objet, où les points `ba` peuvent tous tomber
+                # (zone noire sans points ailleurs) ; BiRefNet l'étend sans contredire la géométrie (#105).
+                partial = (m & salient[i]).sum() >= p["salient_inside"] * max(m.sum(), 1)
+                if (x < p["salient_lost"] and i not in ok) or (partial and x < p["salient_agree"]):
+                    gap[i] = x
             if not gap:
                 break
             i = min(gap, key=gap.__getitem__)

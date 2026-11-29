@@ -102,6 +102,9 @@ def evaluate(
         datasets.write_project(scene, root, n)
     project = Project(root)
     import_.run(project)
+    # La clé de cache ne voit pas le code (version du paquet) : sans cela, un 1er passage aux mêmes clics serait
+    # servi par la mesure précédente.
+    project.data["steps"].pop(segment.STEP, None)
     frames = segment.frame_order(json.loads((root / "exif.json").read_text("utf-8")))
     stems = [Path(e["file"]).stem for e in frames]
     gt = {s: np.asarray(Image.open(SYNTH / series / "labels" / f"{s}.png")) for s in stems}
