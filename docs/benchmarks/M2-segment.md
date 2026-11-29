@@ -167,3 +167,116 @@ Observations :
 - **Temps de l'étape :** 35 s en médiane au premier passage, contre 14 s avec le repli 3D seul et 9 s avec SAM seul ;
   161 s au pire (enceinte `noref` : 3 relances 3D puis 3 relances BiRefNet). BiRefNet coûte environ 1 s par photo
   sur la 3060 Laptop, et chaque relance refait toute la propagation.
+
+## Boîte 3D tronquée et référence instable (#105)
+
+Mesures brutes : entrées `e1af3da` (code de `main`, base) et `7a68101` (ce correctif) de [`segment.json`](segment.json),
+sans BiRefNet (`python -m tools.eval.segment --no-salient`, `salient_rounds: 0`), puis `7a68101` avec BiRefNet. Mêmes
+séries, mêmes vues, mêmes clics simulés, même GPU. La base a été remesurée : les poses `ba` ont changé depuis `f774e8e`
+(#97, #100, #112). SAM seul (`f8b7f3c`) ne dépend pas de `sparse/` et reste la référence du critère.
+
+**Défauts reproduits sur la base** (repli 3D seul, enceinte `noref`) : objet 0,712 / 3 vues perdues avec SAM seul,
+0,677 / 5 avec le repli 3D (seule série où l'objet baisse) ; référence 0,980 au 1ᵉʳ passage, 0,929 / 1 vue perdue après
+la correction manuelle de l'objet.
+
+**Causes** (diagnostic sur l'enceinte `noref`) :
+- Le haut de l'enceinte, noir et uni, n'a pas de points `ba` : la boîte reprojetée s'arrête 400 px sous le bord.
+- L'objet et la référence étaient relancés dans les mêmes tours. La référence était donc jugée avec les masques de
+  l'objet d'avant ses relances : sur la vue 7, l'objet y était encore perdu, la pièce passait pour visible et perdue,
+  et recevait une boîte alors que l'enceinte la cache. Au passage suivant, la correction manuelle donne d'emblée le bon
+  masque de l'objet, le jugement change, et la boîte qui aidait par hasard disparaît.
+
+**Méthode** (`worker/snap2cad/steps/segment.py`) :
+- **Boîte élargie** (`extend_box`) : dans les 3 photos fiables les plus proches (ordre de prise de vue), on mesure de
+  combien le masque déborde de la boîte des points, de chaque côté, en part de sa taille. La médiane de ces marges
+  (positives seulement) élargit la boîte de la photo perdue. Quand les points couvrent l'objet, la boîte change à peine.
+- **Relance annulée** : après chaque relance, la cible est rejugée. La relance est annulée (masques et boîte d'avant,
+  `result.guided_3d_undone`) si elle perd d'autres vues, ou si elle ne fait ni monter sa photo ni baisser les vues
+  perdues. Plusieurs boîtes partielles se cumulent : sur Ecoforms `base`, chaque boîte de la pièce fait passer sa vue de
+  0 à ≈ 0,45 seulement, et les trois ensemble rattrapent les 4 vues perdues. Une première règle, plus stricte (la vue
+  devait sortir d'un coup des vues perdues), les annulait toutes (référence 0,956 → 0,638, entrée `8153f94`).
+- **Objet avant référence** : l'objet est relancé jusqu'au bout, puis la référence, jugée avec les masques définitifs de
+  l'objet. Ce sont les mêmes que l'objet soit rattrapé par le repli ou corrigé à la main : le test de visibilité ne
+  dépend plus du passage.
+- **BiRefNet et masque partiel** : la boîte élargie rend les masques de l'enceinte partiels (IoU 0,6 à 0,8) au lieu de
+  faux. Les points, tous en bas, y tombent : la géométrie juge ces vues correctes, et leur IoU avec BiRefNet reste
+  au-dessus de 0,5 : BiRefNet ne les relançait plus (entrée `8a27e6c` : 0,985 → 0,860). Une vue dont le masque SAM est à
+  95 % dans celui de BiRefNet (SAM n'a pris qu'une partie de l'objet) est maintenant relancée sous IoU 0,8, même si la
+  géométrie la juge correcte.
+- **Évaluation sans cache** : la clé de cache de l'étape ne voit pas le code (version du paquet). Un 1ᵉʳ passage aux
+  mêmes clics était servi par la mesure précédente : `tools.eval.segment` efface l'enregistrement de l'étape avant
+  chaque série. Une mesure faussée ainsi a été retirée de `segment.json`. Le défaut de la clé vaut pour toutes les
+  étapes (#115).
+
+**Sans BiRefNet, avant correction manuelle** :
+
+| Cible | SAM seul (`f8b7f3c`) | Repli 3D, base (`e1af3da`) | Repli 3D, #105 (`7a68101`) |
+|---|---:|---:|---:|
+| Objet : IoU moyenne | 0,927 | 0,959 | **0,965** |
+| Objet : séries ≥ 0,9 | 24 / 30 | 27 / 30 | 27 / 30 |
+| Objet : séries avec une vue perdue | 5 | 2 | **1** |
+| Objet : vues perdues (total) | 30 | 7 | **2** |
+| Objet : séries sous SAM seul | — | 1 (enceinte `noref`) | **0** |
+| Référence : IoU moyenne | 0,781 | 0,885 | 0,886 |
+| Référence : séries avec une vue perdue | 21 | 10 | 10 |
+| Référence : vues perdues (total) | 92 | 38 | 38 |
+
+**Sans BiRefNet, après correction manuelle simulée** : objet 0,982 / 0,981 / 0,982 (30 séries ≥ 0,9, aucune perte dans
+les trois cas), 0,40 / 0,17 / 0,17 vue corrigée par série ; référence 0,947 / 0,960 / 0,961, séries avec une vue perdue
+5 / 4 / 4.
+
+Séries qui changent entre la base et #105 (avant → après correction, IoU moyenne / vues perdues) :
+
+| Série | Cible | SAM seul | Base | #105 |
+|---|---|---:|---:|---:|
+| enceinte `noref` | objet | 0,712 / 3 → 0,990 / 0 | 0,677 / 5 → 0,991 / 0 | **0,860 / 0** → 0,989 / 0 |
+| enceinte `noref` | référence | 0,929 / 1 → 0,929 / 1 | 0,980 / 0 → 0,929 / 1 | 0,929 / 1 → 0,929 / 1 (**stable**) |
+| mug `noref` | référence | 0,453 / 7 → 0,988 / 0 | 0,821 / 1 → 0,988 / 0 | **0,887 / 0** → 0,988 / 0 |
+| Ecoforms `base` | référence | 0,638 / 4 → 0,959 / 0 | 0,956 / 0 → 0,956 / 0 | 0,953 / 0 → 0,953 / 0 |
+| Pony `base` | référence | 0,815 / 3 → 0,818 / 3 | 0,822 / 3 → 0,966 / 0 | 0,836 / 3 → 0,966 / 0 |
+
+Les autres séries sont identiques avant correction à 0,003 près. Après correction, la référence d'Ecoforms `flip` et
+de Caddy `noir` gagne 0,011 et 0,007.
+
+Critère du ticket sur le synthétique (sans BiRefNet : aucune série dont l'IoU de l'objet avant correction baisse avec le
+repli 3D, objet perdu sur 2 séries au plus) : **atteint**. Aucune série sous SAM seul (la base en avait une), objet perdu
+sur 1 série (pot `noir` : 0 à 2 points `ba` par vue, rien à remonter). **Photos réelles : non vérifié**, elles n'existent
+pas encore (#58).
+
+Observations :
+- L'enceinte `noref` reste à 0,860 avant correction sans BiRefNet : la boîte élargie ne rattrape que la vue relancée,
+  et ses voisines restent partielles (IoU 0,6 à 0,8), sans être perdues. La correction manuelle d'une vue la rattrape.
+- La référence de l'enceinte `noref` reste perdue sur une vue (IoU 0) dans les deux passages, comme avec SAM seul : la
+  pièce y est presque cachée par l'enceinte (non jugée par la géométrie, trop petite pour un clic simulé). La base ne
+  la rattrapait au 1ᵉʳ passage que par une boîte posée sur une vue où la pièce est cachée.
+- Temps de l'étape : 47 s en médiane au 1ᵉʳ passage contre 33 s pour la base, 169 s au pire contre 93 s (relances
+  séparées pour l'objet puis la référence, relances annulées). Le GPU était bridé pendant ces mesures (≈ 87 °C, 900 MHz
+  au lieu de 2100, partagé avec une autre application) : ces temps ne sont pas comparables entre eux à mieux qu'un
+  facteur 2.
+
+**Avec BiRefNet (réglage par défaut), avant correction manuelle** :
+
+| Cible | SAM seul (`f8b7f3c`) | Repli 3D + BiRefNet (`dd5e7fc`) | Repli 3D + BiRefNet, #105 (`7a68101`) |
+|---|---:|---:|---:|
+| Objet : IoU moyenne | 0,927 | 0,974 | **0,981** |
+| Objet : séries ≥ 0,9 | 24 / 30 | 29 / 30 | **30 / 30** |
+| Objet : séries avec une vue perdue | 5 | 0 | 0 |
+| Objet : vues perdues (total) | 30 | 0 | 0 |
+| Référence : IoU moyenne | 0,781 | 0,866 | **0,886** |
+| Référence : séries avec une vue perdue | 21 | 12 | **10** |
+| Référence : vues perdues (total) | 92 | 45 | **38** |
+
+**Avec BiRefNet, après correction manuelle simulée** : objet 0,981 → 0,981 (30 séries ≥ 0,9, aucune perte), avec
+0,10 → **0,00** vue corrigée par série : plus aucune correction de l'objet n'est nécessaire. Référence 0,963 → 0,961,
+séries avec une vue perdue 3 → 4 : l'enceinte `noref` passe de 0,981 à 0,929 (sa valeur avec SAM seul, voir plus
+haut : la base la rattrapait par hasard).
+
+Observations :
+- La règle du masque partiel profite surtout aux enceintes, dont SAM ne prenait qu'une partie sans diverger assez de
+  BiRefNet : `noir` 0,849 → **0,992**, `base` 0,933 → **0,988** ; ouvre-boîte `noref` 0,963 → 0,978. L'enceinte
+  `noref` reste à 0,985, avec une seule boîte BiRefNet au lieu de trois (diagnostic). Aucune série ne baisse sur l'objet.
+- La référence profite de la règle de cumul des boîtes (Ecoforms `base` 0,638 → 0,953, Caddy `incomplete`
+  0,701 → 0,950 avant correction) et de l'ordre objet puis référence (mug `noref` 0,809 / 1 → 0,887 / 0).
+- Temps de l'étape : 50 s en médiane sur les 27 dernières séries, contre 33 s pour `dd5e7fc` sur les mêmes. Les 3
+  premières séries (482, 177 et 1330 s, contre 59, 110 et 169 s sans BiRefNet pour le même code) ont été ralenties par
+  la charge de la machine : temps non fiables, comme plus haut.
