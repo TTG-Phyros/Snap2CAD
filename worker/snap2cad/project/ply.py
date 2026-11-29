@@ -21,3 +21,16 @@ def write_ply(path: Path, xyz: np.ndarray, **attrs: np.ndarray) -> None:
     with open(path, "wb") as f:
         f.write(header.encode("ascii"))
         f.write(arr.tobytes())
+
+
+def read_ply(path: Path) -> np.ndarray:
+    """Sommets d'un PLY binaire little-endian (le nôtre ou celui de COLMAP) : tableau structuré par attribut."""
+    data = Path(path).read_bytes()
+    end = data.index(b"\n", data.index(b"end_header")) + 1  # COLMAP sous Windows : fins de ligne \r\n
+    lines = data[:end].decode("ascii").splitlines()
+    if "format binary_little_endian 1.0" not in lines:
+        raise ValueError(f"PLY non pris en charge (binaire little-endian seulement) : {path}")
+    n = next(int(s.split()[2]) for s in lines if s.startswith("element vertex"))
+    types = {v: k for k, v in _TYPES.items()}
+    dtype = [(s.split()[2], types[s.split()[1]].newbyteorder("<")) for s in lines if s.startswith("property")]
+    return np.frombuffer(data, dtype, n, end)

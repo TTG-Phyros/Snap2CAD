@@ -27,6 +27,15 @@ uv run --project worker python -m tools.eval.segment   # IoU des masques sur le 
 uv run --project worker python -m tools.eval.birefnet  # BiRefNet seul sur le synthétique (docs/benchmarks/birefnet.json)
 ```
 
+Reconstruction dense (étape `dense`) : les wheels pycolmap n'ont pas CUDA, PatchMatch passe par le binaire
+COLMAP 3.11.1 CUDA, extrait dans `<magasin>/colmap/` (ou chemin de `colmap.exe` dans `SNAP2CAD_COLMAP`) :
+
+```bash
+gh release download 3.11.1 --repo colmap/colmap --pattern colmap-x64-windows-cuda.zip
+unzip colmap-x64-windows-cuda.zip -d "$SNAP2CAD_MODELS/colmap"   # → colmap/bin/colmap.exe
+uv run --project worker python -u -m tools.eval.dense   # VRAM/temps en profils full et degraded (docs/benchmarks/dense.json)
+```
+
 Au premier chargement, VGGT est converti en bf16 dans `<magasin>/vggt-1b-bf16/` (≈ 2,5 Go, une seule fois).
 
 ## Jeu synthétique (M1b, projet uv séparé : Blender 4.2 en module `bpy`)
