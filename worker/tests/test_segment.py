@@ -154,3 +154,96 @@ def test_guided_3d_finds_lost_view_and_box():
     hidden = {0: np.zeros_like(good), 1: good, 2: np.zeros_like(good)}
     _, judged = segment.lost_views(tracks, {0: good, 1: wrong, 2: good}, {0}, segment.PARAMS, hidden)
     assert judged == {2: 1.0}
+
+
+def fake_tracks(X, poses):
+    """`Tracks` sans `sparse/` : sténopé f = 100 (80 × 60 px), une pose par photo, observations = projections."""
+    tracks = object.__new__(segment.Tracks)
+    tracks.xyz = dict(enumerate(X))
+    tracks.images = {i: SimpleNamespace(cam_from_world=pose) for i, pose in enumerate(poses)}
+    cam = pycolmap.Camera(model="SIMPLE_PINHOLE", width=80, height=60, params=[100.0, 40.0, 30.0])
+    tracks.cameras = dict.fromkeys(range(len(poses)), cam)
+    ids = np.arange(len(X))
+    tracks.obs = {i: (ids, tracks.project(i, ids)) for i in range(len(poses))}
+    return tracks
+
+
+def test_extend_box_adds_part_without_points():
+    """Points `ba` sur le bas de l'objet seulement (haut noir, uni) : la boîte reprojetée est élargie vers le haut
+    d'autant que le masque des photos fiables déborde de ces points."""
+    rng = np.random.default_rng(0)
+    X = np.c_[rng.uniform(-0.2, 0.2, 40), rng.uniform(0.0, 0.2, 40), np.full(40, 2.0)]  # y ∈ [30, 40] px
+    tracks = fake_tracks(X, [pycolmap.Rigid3d()] * 3)
+    ids = np.arange(len(X))
+    mask = np.zeros((60, 80), bool)
+    mask[10:40, 30:50] = True  # objet : 2 fois plus haut que ses points
+    box = tracks.box(1, ids, (60, 80))
+    ext = segment.extend_box(tracks, 1, ids, {0: mask, 2: mask}, {0, 2}, (60, 80))
+    assert ext[1] < box[1] - 15 and abs(ext[1] - 10) < 1.5  # haut retrouvé
+    np.testing.assert_allclose([ext[0], ext[2], ext[3]], [30, 50, 40], atol=1.5)  # côtés et bas : masque
+    assert segment.extend_box(tracks, 1, ids, {}, set(), (60, 80)) == box  # sans photo fiable : inchangée
+
+
+class BoxPredictor(FakePredictor):
+    """Comme FakePredictor, mais une boîte posée sur une photo y devient le masque de l'objet."""
+
+    def propagate_in_video(self, state, start_frame_idx, reverse):
+        boxes = {i: b for i, obj, kind, b in self.clicks if kind == "box" and obj == 1}
+        for i, ids, logits in super().propagate_in_video(state, start_frame_idx, reverse):
+            if i in boxes:
+                x0, y0, x1, y1 = np.round(np.array(boxes[i]) * [40, 30, 40, 30]).astype(int)
+                logits[0] = -1.0
+                logits[0, :, y0:y1, x0:x1] = 1.0
+            yield i, ids, logits
+
+
+@pytest.mark.parametrize("predictor", [FakePredictor, BoxPredictor])
+def test_guided_3d_relaunch_kept_only_if_view_agrees(tmp_path, monkeypatch, predictor):
+    """Objet en haut des photos 0 et 1, en bas de la photo 2 (caméra décalée) ; SAM le voit toujours en haut. La boîte
+    reprojetée sur la photo 2 est gardée si SAM la suit, annulée sinon (#105)."""
+    rng = np.random.default_rng(0)
+    X = np.c_[rng.uniform(-0.3, 0.3, 40), rng.uniform(-0.25, -0.05, 40), np.full(40, 2.0)]  # y ∈ [17, 28] px
+    shifted = pycolmap.Rigid3d(pycolmap.Rotation3d(), [0.0, 0.6, 0.0])  # photo 2 : y ∈ [47, 58] px
+    tracks = fake_tracks(X, [pycolmap.Rigid3d(), pycolmap.Rigid3d(), shifted])
+    monkeypatch.setattr(segment.pycolmap, "Reconstruction", lambda path: None)
+    monkeypatch.setattr(segment, "Tracks", lambda rec, frames: tracks)
+    monkeypatch.setattr(segment.sam_model, "load", lambda name, info: predictor())
+    judged, lost_views = [], segment.lost_views
+    monkeypatch.setattr(
+        segment, "lost_views", lambda *a: judged.append(len(a) > 4 and a[4] is not None) or lost_views(*a)
+    )
+    project = make_project(tmp_path)
+    (tmp_path / "sparse").mkdir()
+
+    clicks = {"object": [click("b.jpg", 40, 10)], "reference": [click("a.jpg", 8, 6)]}  # référence jamais vue
+    params = {"clicks": clicks, "salient_rounds": 0}
+    res = segment.run(project, INFO, params)["result"]
+    kept, undone = res["guided_3d"]["object"], res["guided_3d_undone"]["object"]
+    assert len(kept | undone) == 1 and (kept if predictor is BoxPredictor else undone).keys() == {"c.jpg"}
+    np.testing.assert_allclose(
+        (kept | undone)["c.jpg"], [0, 30, 80, 60], atol=2
+    )  # élargie comme le masque fiable
+    m = np.asarray(Image.open(tmp_path / "masks/object/c.png")) > 0
+    assert m[45:].all() if predictor is BoxPredictor else not m[30:].any()
+    # Référence jugée (cachée ou non par l'objet) seulement une fois l'objet fini : masques définitifs.
+    assert judged == sorted(judged) and judged[0] is False and judged[-1] is True
+
+
+def test_salient_relaunches_partial_sam_mask(tmp_path, monkeypatch):
+    """SAM ne prend que la moitié haute, BiRefNet toute la photo c.jpg : IoU 0,5, pas sous salient_lost, mais le masque
+    SAM est dans celui de BiRefNet (SAM partiel) : c.jpg est relancée avec la boîte BiRefNet (#105)."""
+    fake = FakePredictor()
+    monkeypatch.setattr(segment.sam_model, "load", lambda name, info: fake)
+    calls = []
+
+    def salient(net, rgb, info):
+        calls.append(1)
+        p = np.zeros(rgb.shape[:2])
+        (p[:30] if len(calls) % 3 else p)[:] = 1.0  # d'accord avec SAM sur b.jpg et a.jpg
+        return p
+
+    monkeypatch.setattr(segment.birefnet, "load", lambda name, info: None)
+    monkeypatch.setattr(segment.birefnet, "predict", salient)
+    clicks = {"object": [click("b.jpg", 40, 10)], "reference": [click("a.jpg", 8, 6)]}
+    res = segment.run(make_project(tmp_path), INFO, {"clicks": clicks})["result"]
+    assert res["salient"]["prompts"] == {"c.jpg": [0.0, 0.0, 80.0, 60.0]}

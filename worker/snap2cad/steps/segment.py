@@ -8,13 +8,16 @@ puis revient vers le début.
 Repli guidé en 3D (risque R3, vues très espacées), si `sparse/` existe (étape `ba`, qui n'utilise pas les
 masques) : les points 3D de la cible sont ceux dont les observations tombent dans les masques des photos
 fiables (cliquées, puis celles où la propagation s'accorde avec ces points). Une photo où la plupart des
-observations de ces points tombent hors du masque est perdue : la boîte de leur projection y devient une
-invite, comme un clic de correction, et la propagation est relancée.
+observations de ces points tombent hors du masque est perdue : la boîte de leur projection, élargie comme le
+masque déborde de ces points dans les photos fiables voisines, y devient une invite, comme un clic de correction,
+et la propagation est relancée. La relance est annulée si elle perd d'autres photos, ou si elle ne rapproche
+pas la photo des points sans réduire les photos perdues. L'objet est traité jusqu'au bout avant la référence,
+jugée avec ses masques définitifs.
 
 Repli BiRefNet (objet saillant), pour l'objet seulement : BiRefNet détoure chaque photo avant SAM. S'il s'accorde
 avec le masque des photos cliquées (il détoure bien l'objet désigné), une photo où SAM et BiRefNet divergent, et
-que la géométrie ne juge pas correcte, reçoit la boîte du masque BiRefNet comme invite. Utile surtout sans points
-`ba` sur l'objet (noir mat, uni).
+que la géométrie ne juge pas correcte, reçoit la boîte du masque BiRefNet comme invite. De même pour une photo où
+SAM ne prend qu'une partie du masque BiRefNet. Utile surtout sans points `ba` sur l'objet (noir mat, uni).
 """
 
 from __future__ import annotations
@@ -56,6 +59,7 @@ PARAMS: dict[str, Any] = {
     "salient_rounds": 3,  # relances BiRefNet au plus (objet) ; 0 : BiRefNet désactivé
     "salient_agree": 0.8,  # IoU SAM / BiRefNet minimale sur les photos cliquées pour se fier à BiRefNet
     "salient_lost": 0.5,  # IoU SAM / BiRefNet en dessous : photo relancée avec la boîte BiRefNet
+    "salient_inside": 0.95,  # part du masque SAM dans BiRefNet au-dessus : SAM partiel, relancé sous salient_agree
 }
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1 en pixels de la photo
 
@@ -127,6 +131,37 @@ def mask_box(m: np.ndarray) -> Box:
     return float(xs.min()), float(ys.min()), float(xs.max() + 1), float(ys.max() + 1)
 
 
+def extend_box(
+    tracks: Tracks,
+    i: int,
+    ids: np.ndarray,
+    masks: dict[int, np.ndarray],
+    trusted: set[int],
+    hw: tuple[int, int],
+    k: int = 3,
+) -> Box | None:
+    """Boîte des points `ids` dans la photo i, élargie d'autant que le masque déborde de ces points dans les `k` photos
+    fiables les plus proches (ordre de prise de vue). Une zone sans points `ba` (noire, unie) manquerait sinon (#105)."""
+    if (box := tracks.box(i, ids, hw)) is None:
+        return None
+    margins = []
+    for j in sorted((trusted & tracks.obs.keys()) - {i}, key=lambda j: abs(j - i))[:k]:
+        if (pb := tracks.box(j, ids, masks[j].shape)) is None or not masks[j].any():
+            continue
+        mb, w, h = mask_box(masks[j]), pb[2] - pb[0], pb[3] - pb[1]
+        margins.append([(pb[0] - mb[0]) / w, (pb[1] - mb[1]) / h, (mb[2] - pb[2]) / w, (mb[3] - pb[3]) / h])
+    if not margins:
+        return box
+    left, top, right, bottom = np.maximum(np.median(margins, axis=0), 0)  # élargir seulement
+    w, h = box[2] - box[0], box[3] - box[1]
+    return (
+        max(box[0] - left * w, 0.0),
+        max(box[1] - top * h, 0.0),
+        min(box[2] + right * w, float(hw[1])),
+        min(box[3] + bottom * h, float(hw[0])),
+    )
+
+
 def lost_views(
     tracks: Tracks,
     masks: dict[int, np.ndarray],
@@ -194,6 +229,7 @@ def run(
     masks: dict[str, dict[int, np.ndarray]] = {t: {} for t in targets}  # n° de photo → masque
     tracks = Tracks(pycolmap.Reconstruction(root / "sparse"), frames) if guided else None
     prompts: dict[str, dict[str, list[float]]] = {t: {} for t in targets}  # photo → boîte reprojetée
+    undone: dict[str, dict[str, list[float]]] = {t: {} for t in targets}  # boîtes reprojetées annulées
     device.reset_peak_memory(info)
     salient: dict[int, np.ndarray] = {}  # n° de photo → masque BiRefNet
     if p["salient_rounds"]:  # avant SAM : les deux modèles ne sont jamais en VRAM ensemble
@@ -254,25 +290,47 @@ def run(
                     for obj_id, m in zip(obj_ids, (logits[:, 0] > 0).cpu().numpy(), strict=True):
                         masks[names[obj_id]][i] = m
 
+        def judge(target: str) -> tuple[np.ndarray, dict[int, float]]:
+            # Graines : les photos cliquées. Une photo relancée ne compte que si elle s'accorde ensuite.
+            hidden = masks["object"] if target == "reference" and "object" in masks else None
+            return lost_views(tracks, masks[target], clicked[target], p, hidden)
+
         prompt_and_propagate()
-        for _ in range(p["guide_rounds"] if tracks else 0):
-            added = False
-            for target in targets:
-                # Graines : les photos cliquées. Une photo relancée ne compte que si elle s'accorde ensuite.
-                hidden = masks["object"] if target == "reference" and "object" in masks else None
-                ids, judged = lost_views(tracks, masks[target], clicked[target], p, hidden)
+        # L'objet d'abord, jusqu'au bout : la référence est jugée avec ses masques définitifs (cachée ou non par
+        # l'objet), les mêmes qu'il soit rattrapé par le repli ou corrigé à la main au passage suivant (#105).
+        for target in targets if tracks else ():
+            tried: set[int] = set()
+            for _ in range(p["guide_rounds"]):
+                ids, judged = judge(target)
                 lost = {i: f for i, f in judged.items() if f < p["guide_lost"]}
-                for i in sorted(lost, key=lost.__getitem__):  # la plus perdue d'abord, une par tour
-                    hw = (frames[i]["height"], frames[i]["width"])
-                    if i in boxes[target] or (box := tracks.box(i, ids, hw)) is None:
-                        continue
-                    boxes[target][i] = box
-                    prompts[target][Path(frames[i]["file"]).name] = [round(v, 1) for v in box]
-                    added = True
+                trusted = clicked[target] | {i for i, f in judged.items() if f >= p["guide_trust"]}
+                boxed = (  # la plus perdue d'abord, une par tour
+                    (i, box)
+                    for i in sorted(lost, key=lost.__getitem__)
+                    if i not in tried
+                    and (
+                        box := extend_box(
+                            tracks, i, ids, masks[target], trusted, (frames[i]["height"], frames[i]["width"])
+                        )
+                    )
+                )
+                if (found := next(boxed, None)) is None:
                     break
-            if not added:
-                break
-            prompt_and_propagate()
+                i, box = found
+                tried.add(i)
+                name = Path(frames[i]["file"]).name
+                boxes[target][i], prompts[target][name] = box, [round(v, 1) for v in box]
+                before = dict(masks[target])
+                prompt_and_propagate()
+                # Relance gardée si elle rapproche la photo des points ou réduit les vues perdues, sans en perdre
+                # d'autres. Plusieurs boîtes partielles se cumulent (pièce d'Ecoforms base : 0 -> 0,45 puis juste).
+                _, after = judge(target)
+                n_lost = sum(f < p["guide_lost"] for f in after.values())
+                if n_lost > len(lost) or (n_lost == len(lost) and after.get(i, 0.0) <= lost[i]):
+                    # SAM suit chaque cible à part : les masques des autres cibles ne changent pas.
+                    masks[target] = before
+                    del boxes[target][i]
+                    undone[target][name] = prompts[target].pop(name)
 
         if salient and "object" in targets:
             ref = masks.get("reference", {})  # composante de l'objet : hors pièce ou carte vue par SAM
@@ -284,12 +342,20 @@ def run(
             if tracks:
                 _, judged = lost_views(tracks, masks["object"], clicked["object"], p, None)
                 ok = {i for i, f in judged.items() if f >= p["guide_trust"]}
-            gap = {
-                i: x
-                for i in range(len(frames))
-                if i not in clicked["object"] | ok and Path(frames[i]["file"]).name not in salient_prompts
-                and salient[i].any() and (x := iou(masks["object"][i], salient[i])) < p["salient_lost"]
-            }  # fmt: skip
+            gap = {}
+            for i in range(len(frames)):
+                if (
+                    i in clicked["object"]
+                    or Path(frames[i]["file"]).name in salient_prompts
+                    or not salient[i].any()
+                ):
+                    continue
+                m, x = masks["object"][i], iou(masks["object"][i], salient[i])
+                # SAM dans BiRefNet : il n'a pris qu'une partie de l'objet, où les points `ba` peuvent tous tomber
+                # (zone noire sans points ailleurs) ; BiRefNet l'étend sans contredire la géométrie (#105).
+                partial = (m & salient[i]).sum() >= p["salient_inside"] * max(m.sum(), 1)
+                if (x < p["salient_lost"] and i not in ok) or (partial and x < p["salient_agree"]):
+                    gap[i] = x
             if not gap:
                 break
             i = min(gap, key=gap.__getitem__)
@@ -350,6 +416,7 @@ def run(
             "order": [Path(e["file"]).name for e in frames],
             "area_ratio": area,
             "guided_3d": prompts if guided else None,  # photos relancées avec une boîte reprojetée
+            "guided_3d_undone": undone if guided else None,  # relances annulées (#105)
             # IoU SAM / BiRefNet sur les photos cliquées, et photos relancées avec la boîte BiRefNet
             "salient": {
                 "agree": None if salient_agree is None else round(salient_agree, 4),

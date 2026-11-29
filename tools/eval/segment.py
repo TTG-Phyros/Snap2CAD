@@ -1,6 +1,6 @@
 """Critère M2 : IoU des masques SAM 2.1 sur le jeu synthétique (≥ 0,9) et aucune perte de l'objet.
 
-Usage : uv run --project worker python -m tools.eval.segment [série ...] [--n 20] [--work DOSSIER]
+Usage : uv run --project worker python -m tools.eval.segment [série ...] [--n 20] [--work DOSSIER] [--no-salient]
 Clics simulés comme un utilisateur, sur la première photo (ordre EXIF) où la cible est bien visible : un
 point au cœur de la cible, puis des clics de correction au cœur de la plus grande erreur (SAM en mode
 image) jusqu'à IoU ≥ 0,95, au plus 5 clics. Puis correction manuelle simulée : tant qu'une vue reste sous
@@ -87,7 +87,12 @@ def to_correct(scores: dict[str, float], clickable: set[str], clicked: set[str])
 
 
 def evaluate(
-    series: str, work: Path, n: int, info: device.DeviceInfo, predictor: SAM2ImagePredictor
+    series: str,
+    work: Path,
+    n: int,
+    info: device.DeviceInfo,
+    predictor: SAM2ImagePredictor,
+    params: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     scene = datasets.synth(SYNTH, series)
     root = work / f"{scene.name}.s2c"
@@ -97,6 +102,9 @@ def evaluate(
         datasets.write_project(scene, root, n)
     project = Project(root)
     import_.run(project)
+    # La clé de cache ne voit pas le code (version du paquet) : sans cela, un 1er passage aux mêmes clics serait
+    # servi par la mesure précédente.
+    project.data["steps"].pop(segment.STEP, None)
     frames = segment.frame_order(json.loads((root / "exif.json").read_text("utf-8")))
     stems = [Path(e["file"]).stem for e in frames]
     gt = {s: np.asarray(Image.open(SYNTH / series / "labels" / f"{s}.png")) for s in stems}
@@ -114,7 +122,7 @@ def evaluate(
     corrected: dict[str, list[str]] = {t: [] for t in clicks}
     runs = []
     while True:
-        rec = segment.run(project, info, {"clicks": clicks})
+        rec = segment.run(project, info, {**(params or {}), "clicks": clicks})
         scores = {}
         for target in clicks:
             scores[target] = {
@@ -160,14 +168,16 @@ def main() -> None:
     ap.add_argument("series", nargs="*")
     ap.add_argument("--n", type=int, default=20, help="vues réparties sur la série")
     ap.add_argument("--work", type=Path, default=ROOT / "datasets/_eval")
+    ap.add_argument("--no-salient", action="store_true", help="BiRefNet désactivé (salient_rounds: 0)")
     a = ap.parse_args()
+    params = {"salient_rounds": 0} if a.no_salient else {}
     series = a.series or sorted(p.parent.name for p in SYNTH.glob("*/scene.json"))
     info = device.detect()
     name, config = sam_model.MODELS[info.profile]
     predictor = SAM2ImagePredictor(build_sam2(config, str(models_dir() / name / "model.pt"), info.device))
     rows = []
     for s in series:
-        r = evaluate(s, a.work, a.n, info, predictor)
+        r = evaluate(s, a.work, a.n, info, predictor, params)
         rows.append(r)
         print(
             f"{s:40s}"
@@ -207,6 +217,7 @@ def main() -> None:
         "method": f"SAM 2.1 vidéo + repli guidé en 3D si sparse/ (segment, {name}), clics simulés sur la 1re vue (≤ {MAX_CLICKS}, IoU ≥ {CLICK_IOU}), "
         f"puis correction des vues sous IoU {CORRECT_IOU} (≤ {MAX_CORRECTIONS} par cible)",
         "n_views": a.n,
+        "params": params,
         "summary": summary,
         "series": rows,
     }
