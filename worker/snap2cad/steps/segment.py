@@ -40,7 +40,7 @@ from PIL import Image
 from snap2cad import device
 from snap2cad.models import birefnet, manifest
 from snap2cad.models import sam as sam_model
-from snap2cad.project import Project
+from snap2cad.project import Project, source_hash
 
 STEP = "segment"
 TARGETS = {"object": 1, "reference": 2}  # identifiant d'objet SAM par cible
@@ -216,7 +216,12 @@ def run(
         raise RuntimeError(f"GPU non pris en charge pour SAM 2.1 : {info.name} ({info.memory_gib:.1f} Gio)")
     p["model"] = p["model"] or sam_model.MODELS[info.profile][0]
     model_sha = manifest()[p["model"]]["files"][0]["sha256"]
-    versions = {"snap2cad": version("snap2cad"), "sam2": version("sam-2"), "model": model_sha}
+    versions = {
+        "snap2cad": version("snap2cad"),
+        "code": source_hash(__name__),
+        "sam2": version("sam-2"),
+        "model": model_sha,
+    }
     if p["salient_rounds"]:
         versions["birefnet"] = manifest()[birefnet.NAME]["files"][-1]["sha256"]
     guided = (root / "sparse").is_dir()

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import ast
+import functools
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 from typing import Any
 
 SCHEMA_VERSION = 1
+_PKG = Path(__file__).resolve().parents[1]  # dossier du paquet snap2cad
 
 
 def sha256_file(path: Path) -> str:
@@ -26,6 +30,48 @@ def _files(root: Path, rel: str) -> list[str]:
     if p.is_file():
         return [rel]
     raise FileNotFoundError(p)
+
+
+def _source(name: str) -> Path | None:
+    if name.split(".")[0] != _PKG.name:
+        return None
+    p = _PKG.parent.joinpath(*name.split("."))
+    return next((f for f in (p / "__init__.py", p.with_suffix(".py")) if f.is_file()), None)
+
+
+def _sources(module: str) -> dict[str, Path]:
+    """Fichiers source de `module` et des modules snap2cad qu'il importe, de proche en proche."""
+    todo, seen = [module], {}
+    while todo:
+        name = todo.pop()
+        f = _source(name)
+        if name in seen or f is None:
+            continue
+        seen[name] = f
+        parts = name.split(".")
+        todo += [".".join(parts[:i]) for i in range(1, len(parts))]  # paquets parents, exécutés à l'import
+        pkg = name if f.name == "__init__.py" else name.rpartition(".")[0]
+        for n in ast.walk(ast.parse(f.read_bytes())):
+            if isinstance(n, ast.Import):
+                todo += [a.name for a in n.names]
+            elif isinstance(n, ast.ImportFrom):
+                base = (
+                    importlib.util.resolve_name("." * n.level + (n.module or ""), pkg)
+                    if n.level
+                    else n.module or ""
+                )
+                todo += [base, *(f"{base}.{a.name}" for a in n.names)]  # `from paquet import sous_module`
+    return seen
+
+
+@functools.cache
+def source_hash(module: str) -> str:
+    """Version du code d'une étape pour la clé de cache : change à chaque modification en développement,
+    stable pour une version publiée (la version du paquet seule ne change pas entre deux commits)."""
+    h = hashlib.sha256()
+    for name, f in sorted(_sources(module).items()):
+        h.update(f"{name}\0{sha256_file(f)}\n".encode())
+    return "sha256:" + h.hexdigest()
 
 
 class Project:

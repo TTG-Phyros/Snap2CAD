@@ -119,3 +119,24 @@ sans être signalé : `ba` y reste proche de VGGT, faux lui aussi.
   (#58).
 - L'option « plus de points de requête près des vues faibles » (`query_frame_num`) n'a pas été essayée : le tracker choisit
   lui-même ses images de requête, et le repli suffit au critère.
+
+## Vérification du cache (#115)
+
+Avant #115, la clé de cache d'une étape ne changeait pas avec son code (`version("snap2cad")` reste la même entre deux
+commits). Nous avons comparé, scène par scène, les 8 entrées de [`poses.json`](poses.json) pour savoir ce que
+`--resume` a resservi.
+
+| Étape | Entrées concernées | Constat | Conséquence |
+|---|---|---|---|
+| `ba` | 2 à 7 (`9c83678` → `ed70954`) | 0 résultat identique d'une entrée à l'autre, temps tous différents | recalculé à chaque mesure : chiffres valides |
+| `poses_init` | 4 à 7 (`33ec18e`, `ed70954`) | `time_s` identique au centième pour les 50 scènes ; DTU et MobileBrick viennent du calcul du 2026-11-15 (`9c83678`) | sorties VGGT resservies |
+
+Depuis le calcul en cache, une seule modification touche le code de `poses_init` : `aabadd5`, qui ajoute le plafond VRAM
+par processus et `MAX_IMAGES["full"]` = 28. Elle ne change pas le calcul à 20 vues. Les poses VGGT et les entrées de `ba`
+restent donc valides. En revanche, les `time_s` VGGT des entrées 4 à 7 sont des copies d'une mesure sans plafond.
+
+**Relance sur projets existants** (code #115, `--resume`, `dtu:1 mobilebrick:aston synth:Cole_Hardware_Hammer_Black__base`).
+La nouvelle clé ignore bien le cache : `poses_init` recharge VGGT. Il échoue ensuite dès `dtu:1` en
+`torch.OutOfMemoryError` : 4,76 Gio sont autorisés par le plafond, avec ~0,8 Go occupé par le bureau. La comparaison
+directe des poses n'a donc pas pu être refaite. Rien n'a été ajouté à `poses.json`. Le problème est suivi par #117
+(N₆ à remesurer sous le plafond).

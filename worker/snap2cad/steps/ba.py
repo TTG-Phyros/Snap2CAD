@@ -26,7 +26,7 @@ from vggt.utils.geometry import unproject_depth_map_to_point_map
 
 from snap2cad import device
 from snap2cad.models import manifest, tracks
-from snap2cad.project import Project
+from snap2cad.project import Project, source_hash
 from snap2cad.steps.poses_init import SIZE
 
 STEP = "ba"
@@ -247,7 +247,12 @@ def run(
     if p["camera_model"] not in ("SIMPLE_RADIAL", "RADIAL"):
         raise ValueError(f"Modèle de caméra non prévu : {p['camera_model']} (SIMPLE_RADIAL ou RADIAL)")
     shas = [manifest()[m]["files"][0]["sha256"] for m in tracks.MODELS]
-    versions = {"snap2cad": version("snap2cad"), "vggt": version("vggt"), "pycolmap": pycolmap.__version__}
+    versions = {
+        "snap2cad": version("snap2cad"),
+        "code": source_hash(__name__),
+        "vggt": version("vggt"),
+        "pycolmap": pycolmap.__version__,
+    }
     key = project.inputs_hash(
         ["images", "exif.json", "vggt/predictions.npz"], p, {**versions, "models": shas}
     )
@@ -269,7 +274,9 @@ def run(
     # Suivis en cache (≈ 4 min par série) : l'ajustement seul se relance quand ses paramètres changent.
     tp = {k: p[k] for k in TRACK_PARAMS}
     tkey = project.inputs_hash(
-        ["images", "vggt/predictions.npz"], tp, {"vggt": versions["vggt"], "models": shas}
+        ["images", "vggt/predictions.npz"],
+        tp,
+        {"vggt": versions["vggt"], "models": shas, "code": source_hash(tracks.__name__)},
     )
     cache, peak, cached = root / TRACKS, None, None
     if cache.is_file():

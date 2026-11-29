@@ -105,3 +105,12 @@ def test_cached_until_input_changes(tmp_path):
     assert (tmp_path / "images/IMG_00.jpg").stat().st_mtime_ns == mtime
     photo(tmp_path / "input/IMG_50.JPG")
     assert import_.run(Project(tmp_path))["n_images"] == 9
+
+
+def test_rerun_when_code_changes(tmp_path, monkeypatch):
+    series(tmp_path, 8)
+    import_.run(Project(tmp_path))
+    mtime = (tmp_path / "images/IMG_00.jpg").stat().st_mtime_ns
+    monkeypatch.setattr(import_, "source_hash", lambda module: "sha256:autre code")
+    import_.run(Project(tmp_path))
+    assert (tmp_path / "images/IMG_00.jpg").stat().st_mtime_ns != mtime

@@ -16,7 +16,7 @@ import pillow_heif
 from PIL import Image, ImageOps
 from PIL.ExifTags import IFD, Base
 
-from snap2cad.project import Project
+from snap2cad.project import Project, source_hash
 
 pillow_heif.register_heif_opener()
 
@@ -77,7 +77,13 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
     p = {**PARAMS, **(params or {})}
     root = project.root
     key = project.inputs_hash(
-        ["input"], p, {"snap2cad": version("snap2cad"), "pillow_heif": pillow_heif.__version__}
+        ["input"],
+        p,
+        {
+            "snap2cad": version("snap2cad"),
+            "code": source_hash(__name__),
+            "pillow_heif": pillow_heif.__version__,
+        },
     )
     if not project.needs_run(STEP, key):
         return json.loads((root / "exif.json").read_text("utf-8"))
