@@ -45,9 +45,62 @@ Observations :
 - Avec le plafond, le temps croît presque linéairement : ~0,35 s par image au-delà de 8. Le « ~N² » vu sur la 3060 venait surtout du débordement en mémoire partagée.
 - L'OOM arrive avant que l'alloué n'atteigne le plafond (N = 40 : ~5,9 Go alloués pour 6,85 Go de plafond). La fragmentation de l'allocateur coûte 0,6 à 1 Go.
 
-## RTX 3060 Laptop 6 Go (profil `degraded`) — à remesurer
+## RTX 3060 Laptop 6 Go (profil `degraded`) — remesuré sous le plafond (#117)
 
-Mesures faites avant la règle du plafond : modèle complet (avec tête de points), budget théorique 5 632 Mo comparé au seul pic alloué. Le réservé n'a pas été relevé : les temps comprennent probablement du débordement en mémoire partagée.
+Mesures du 2026-11-29, DTU scan1 518×392, plafond **4 874 Mo** (`budget_mb` de [`vggt.json`](vggt.json), entrées
+`dtu_scan1` et `dtu_scan1_bureau_1go`), bureau à 575–750 Mio dans `nvidia-smi`.
+
+**Avant correction** (code `main` : têtes de points et de suivi chargées puis retirées, tête de profondeur par paquets
+de 8) : N = 4 passe (0,9 s, 3 730 Mo alloués, 4 604 Mo réservés), **N = 8 tombe en OOM**. Les 20 vues de M1 à M3 ne
+passaient qu'en débordant en mémoire partagée, avant le plafond, puis étaient resservies par le cache (#115).
+
+**Correction** (`snap2cad/models/vggt.py`, `poses_init.DEPTH_CHUNK`) :
+- les têtes de points et de suivi ne sont plus construites ni chargées (`VGGT(enable_point=False, enable_track=False)`) :
+  2 684 Mo de poids sur le GPU au lieu de ~3,2 Go ;
+- en profil `degraded`, la tête de profondeur traite les vues **par paquets de 2** au lieu de 8 (`full` garde 8).
+
+Essai des tailles de paquet (même plafond, sans les têtes inutiles) :
+
+| N | paquets de 8 | paquets de 4 | paquets de 2 | paquets de 1 |
+|---:|---:|---:|---:|---:|
+| 8 | OOM | 2,0 s · 3 878 Mo | 2,0 s · 3 535 Mo | 2,8 s · 3 438 Mo |
+| 12 | | 3,2 s · 4 053 Mo | 3,4 s · 3 712 Mo | 4,6 s · 3 613 Mo |
+| 16 | | 4,7 s · 4 212 Mo | 5,1 s · 3 871 Mo | 7,4 s · 3 832 Mo |
+| 20 | | 6,4 s · 4 374 Mo | 7,2 s · 4 117 Mo | 10,5 s · 4 117 Mo |
+| 24 | | OOM | 10,1 s · 4 408 Mo | 13,4 s · 4 408 Mo |
+| 28 | | | OOM | OOM |
+
+(temps · alloué). À partir de 20 vues, le pic vient de l'agrégateur : des paquets de 1 n'apportent plus rien et coûtent
+45 % de temps. Les paquets de 2 laissent ~750 Mo de marge à 20 vues, les paquets de 4 seulement 500 Mo.
+
+Banc `tools/bench_vggt.py` avec la correction :
+
+| N images | DTU scan1 : temps | alloué | réservé | bureau ~1 Go : temps | alloué | réservé |
+|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 1,0 s | 3 385 Mo | 4 140 Mo | — | — | — |
+| 8 | 2,2 s | 3 535 Mo | 4 194 Mo | — | — | — |
+| 12 | 3,9 s | 3 681 Mo | 4 512 Mo | — | — | — |
+| 16 | 6,5 s | 3 824 Mo | 4 584 Mo | 5,4 s | 3 824 Mo | 4 584 Mo |
+| 20 | 10,1 s | 4 056 Mo | 4 694 Mo | 8,4 s | 4 056 Mo | 4 694 Mo |
+| 24 | 13,2 s | 4 329 Mo | 4 792 Mo | 12,6 s | 4 329 Mo | 4 792 Mo |
+| 28 | 17,6 s | 4 598 Mo | 4 790 Mo | — | — | — |
+
+« Bureau ~1 Go » : un second processus tient 330 Mo, soit 1 013 à 1 027 Mio occupés dans `nvidia-smi`. N = 28 est passé
+dans le banc mais est tombé en OOM dans l'essai des paquets : c'est la limite, pas une valeur sûre.
+
+**N₆ = 20** est confirmé, avec ~800 Mo de marge sur l'alloué.
+
+**Exactitude.** `pose_enc` est identique au bit près quelle que soit la taille des paquets. La profondeur diffère au plus de
+5·10⁻⁴ et la confiance de 0,07 à 0,10 entre des paquets de 8 et de 2 ou 1 (4 vues). Cet écart vient du choix des noyaux
+cuDNN selon la taille du lot. Recalcul de `poses_init` à 20 vues sur `dtu:1`, `mobilebrick:aston` et
+`synth:Cole_Hardware_Hammer_Black__base` (dernière entrée de [`poses.json`](poses.json)) : rotations, centres et focales
+**identiques** aux poses en cache, pic de 4 054 à 4 178 Mo, étape complète en 15,5 à 18,0 s au lieu de 23,8 à 33,8 s.
+
+**Limite (#119).** Sous WDDM, `torch.cuda.mem_get_info` ne voit pas la VRAM des autres processus : il rend 5 130 Mo libres,
+qu'un autre processus tienne 1,5 Go ou rien. Le plafond reste donc à 4 874 Mo quelle que soit l'occupation du bureau.
+Avec un bureau plus chargé, le processus débordera en mémoire partagée au lieu de recevoir un plafond plus bas.
+
+Mesures d'avant le plafond (modèle complet, budget théorique 5 632 Mo comparé au seul alloué, réservé non relevé) :
 
 | N images | kitchen 518×350 : temps | alloué | DTU scan1 518×392 : temps | alloué |
 |---:|---:|---:|---:|---:|
@@ -59,14 +112,8 @@ Mesures faites avant la règle du plafond : modèle complet (avec tête de point
 | 24 | — | — | 30,2 s | 5 796 Mo ✗ |
 | 25 | 26,4 s | 5 535 Mo | — | — |
 
-N₆ = 20 retenu à l'époque. **Avec le plafond, il faut le remesurer** : la marge de fragmentation (0,6 à 1 Go) peut provoquer un OOM sous 20 images. Commande à lancer sur le portable :
-
-```bash
-uv run --project worker python tools/bench_vggt.py dtu_scan1 "datasets/dtu/SampleSet/MVS Data/Rectified/scan1/rect_*_3_r5000.png" 4 8 12 16 20 24
-```
-
 Observations communes :
-- ~3,2 Go de poids en VRAM (agrégateur bf16 1,8 Go + têtes fp32 1,4 Go ; un peu moins sans la tête de points). Le saut entre 4 et 8 images vient de la tête DPT, qui traite les vues par paquets de 8.
+- ~3,2 Go de poids en VRAM avec toutes les têtes (agrégateur bf16 1,8 Go + têtes fp32 1,4 Go), 2,7 Go avec les seules têtes caméra et profondeur (#117). Avec des paquets de 8, le saut entre 4 et 8 images vient de la tête DPT.
 - Au-delà de 8 images, ~35 Mo alloués par image.
 - Pas de FlashAttention dans torch pour Windows : SDPA utilise le noyau « memory-efficient ». Linux devrait être plus rapide.
 - Pistes si N ne suffit pas : passer les têtes en bf16 (~0,7 Go gagnés), à valider en précision. Sinon traitement par lots + ajustement global (plan R5).

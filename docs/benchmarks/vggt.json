@@ -51,57 +51,6 @@
     ]
   },
   {
-    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
-    "memory_gib": 6.0,
-    "profile": "degraded",
-    "dataset": "dtu_scan1",
-    "image_shape": [
-      392,
-      518
-    ],
-    "torch": "2.7.1+cu128",
-    "budget_mb": 5632,
-    "max_n_fitting": 20,
-    "rows": [
-      {
-        "n_images": 4,
-        "time_s": 1.43,
-        "peak_mb": 4117,
-        "fits": true
-      },
-      {
-        "n_images": 8,
-        "time_s": 5.53,
-        "peak_mb": 5164,
-        "fits": true
-      },
-      {
-        "n_images": 12,
-        "time_s": 9.81,
-        "peak_mb": 5309,
-        "fits": true
-      },
-      {
-        "n_images": 16,
-        "time_s": 13.11,
-        "peak_mb": 5477,
-        "fits": true
-      },
-      {
-        "n_images": 20,
-        "time_s": 21.17,
-        "peak_mb": 5622,
-        "fits": true
-      },
-      {
-        "n_images": 24,
-        "time_s": 30.15,
-        "peak_mb": 5796,
-        "fits": false
-      }
-    ]
-  },
-  {
     "gpu": "NVIDIA GeForce RTX 4060",
     "memory_gib": 8.0,
     "profile": "full",
@@ -240,6 +189,112 @@
         "time_s": 6.86,
         "peak_mb": 5097,
         "reserved_mb": 6802,
+        "fits": true
+      }
+    ]
+  },
+  {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "memory_gib": 6.0,
+    "profile": "degraded",
+    "dataset": "dtu_scan1",
+    "image_shape": [
+      392,
+      518
+    ],
+    "torch": "2.7.1+cu128",
+    "heads": "camera+depth",
+    "depth_chunk": 2,
+    "budget_mb": 4874,
+    "budget_rule": "VRAM libre au lancement - 256 Mo, plafond par processus",
+    "max_n_fitting": 28,
+    "rows": [
+      {
+        "n_images": 4,
+        "time_s": 0.99,
+        "peak_mb": 3385,
+        "reserved_mb": 4140,
+        "fits": true
+      },
+      {
+        "n_images": 8,
+        "time_s": 2.21,
+        "peak_mb": 3535,
+        "reserved_mb": 4194,
+        "fits": true
+      },
+      {
+        "n_images": 12,
+        "time_s": 3.93,
+        "peak_mb": 3681,
+        "reserved_mb": 4512,
+        "fits": true
+      },
+      {
+        "n_images": 16,
+        "time_s": 6.5,
+        "peak_mb": 3824,
+        "reserved_mb": 4584,
+        "fits": true
+      },
+      {
+        "n_images": 20,
+        "time_s": 10.13,
+        "peak_mb": 4056,
+        "reserved_mb": 4694,
+        "fits": true
+      },
+      {
+        "n_images": 24,
+        "time_s": 13.21,
+        "peak_mb": 4329,
+        "reserved_mb": 4792,
+        "fits": true
+      },
+      {
+        "n_images": 28,
+        "time_s": 17.63,
+        "peak_mb": 4598,
+        "reserved_mb": 4790,
+        "fits": true
+      }
+    ]
+  },
+  {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "memory_gib": 6.0,
+    "profile": "degraded",
+    "dataset": "dtu_scan1_bureau_1go",
+    "image_shape": [
+      392,
+      518
+    ],
+    "torch": "2.7.1+cu128",
+    "heads": "camera+depth",
+    "depth_chunk": 2,
+    "budget_mb": 4874,
+    "budget_rule": "VRAM libre au lancement - 256 Mo, plafond par processus",
+    "max_n_fitting": 24,
+    "rows": [
+      {
+        "n_images": 16,
+        "time_s": 5.36,
+        "peak_mb": 3824,
+        "reserved_mb": 4584,
+        "fits": true
+      },
+      {
+        "n_images": 20,
+        "time_s": 8.38,
+        "peak_mb": 4056,
+        "reserved_mb": 4694,
+        "fits": true
+      },
+      {
+        "n_images": 24,
+        "time_s": 12.6,
+        "peak_mb": 4329,
+        "reserved_mb": 4792,
         "fits": true
       }
     ]

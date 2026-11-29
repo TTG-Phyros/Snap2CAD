@@ -5547,5 +5547,55 @@
         }
       }
     ]
+  },
+  {
+    "date": "2026-11-29",
+    "commit": "75bd157",
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "method": "vggt-1b bf16 (poses_init), alignement Umeyama sur les centres",
+    "n_views": 20,
+    "rotation_median_deg": {
+      "dtu": 0.369,
+      "mobilebrick": 0.604,
+      "synth": 1.563
+    },
+    "scenes": [
+      {
+        "scene": "dtu_scan1",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.369,
+          "mean": 0.39,
+          "max": 0.789
+        },
+        "center_mm_median": 2.23,
+        "focal_ratio_median": 1.0263,
+        "time_s": 15.53
+      },
+      {
+        "scene": "mobilebrick_aston",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.604,
+          "mean": 0.69,
+          "max": 2.044
+        },
+        "center_mm_median": 4.69,
+        "focal_ratio_median": 1.0344,
+        "time_s": 16.09
+      },
+      {
+        "scene": "synth_Cole_Hardware_Hammer_Black__base",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 1.563,
+          "mean": 1.564,
+          "max": 2.45
+        },
+        "center_mm_median": 12.08,
+        "focal_ratio_median": 1.1345,
+        "time_s": 18.02
+      }
+    ]
   }
 ]

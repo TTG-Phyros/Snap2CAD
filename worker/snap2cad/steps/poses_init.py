@@ -33,9 +33,11 @@ PARAMS: dict[str, Any] = {
     "conf_percentile": 50.0,  # points gardés pour le PLY/GLB : confiance au-dessus de ce centile
     "max_points": 1_000_000,
 }
-# Mesuré sous le plafond VRAM de device.cap_cuda_memory (docs/benchmarks/M0-vggt.md) : N₈ = 28 sur la 4060.
-# shortcut: N₆ = 20 date d'avant le plafond, à remesurer sur la 3060. Au-delà : lots + ajustement global (plan R5).
+# Mesurés sous le plafond VRAM de device.cap_cuda_memory (docs/benchmarks/M0-vggt.md) : N₈ = 28 sur la 4060,
+# N₆ = 20 sur la 3060 avec la tête de profondeur par paquets de DEPTH_CHUNK vues. Au-delà : lots + ajustement
+# global (plan R5).
 MAX_IMAGES = {"full": 28, "degraded": 20}
+DEPTH_CHUNK = {"full": 8, "degraded": 2}
 
 
 def preprocess(paths: list[Path]) -> tuple[np.ndarray, np.ndarray]:
@@ -130,9 +132,7 @@ def run(
 
     t0 = time.perf_counter()
     images, affine = preprocess(paths)
-    model = vggt_model.load(info)
-    model.point_head = None  # on reprojette la profondeur (plus précis selon VGGT) : économise VRAM et temps
-    model.track_head = None
+    model = vggt_model.load(info, DEPTH_CHUNK[info.profile])
     x = torch.from_numpy(images).to(info.device).permute(0, 3, 1, 2).float().div(255)
     device.reset_peak_memory(info)
     with torch.no_grad(), device.autocast(info):

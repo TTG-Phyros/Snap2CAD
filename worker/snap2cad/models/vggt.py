@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import os
 from pathlib import Path
 
@@ -29,15 +30,19 @@ def convert_bf16() -> Path:
     return dst
 
 
-def load(info: DeviceInfo) -> VGGT:
+def load(info: DeviceInfo, depth_chunk: int = 8) -> VGGT:
+    """Agrégateur + têtes caméra et profondeur : poses_init reprojette la profondeur, sans tête de points ni de
+    suivi (jamais chargées sur le GPU : ~0,5 Go). La tête de profondeur traite `depth_chunk` vues à la fois."""
     path = bf16_path()
     if not path.is_file():
         convert_bf16()
-    model = VGGT()
+    model = VGGT(enable_point=False, enable_track=False)
     # assign=True : les paramètres gardent le bf16 du fichier, les buffers (moyenne/écart-type) restent en fp32.
-    model.load_state_dict(load_file(path), assign=True)
+    missing, _ = model.load_state_dict(load_file(path), strict=False, assign=True)  # têtes absentes ignorées
+    assert not missing, f"poids VGGT manquants : {missing[:5]}"
     # Les têtes tournent hors autocast (vggt.py) : on les garde en fp32 comme en amont.
-    for head in (model.camera_head, model.depth_head, model.point_head, model.track_head):
-        if head is not None:
-            head.float()
+    for head in (model.camera_head, model.depth_head):
+        head.float()
+    # Pic de la tête DPT ∝ vues par paquet (8 en amont) ; chaque vue est calculée à part.
+    model.depth_head.forward = functools.partial(model.depth_head.forward, frames_chunk_size=depth_chunk)
     return model.eval().to(info.device)

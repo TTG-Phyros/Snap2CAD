@@ -43,8 +43,6 @@ def test_full_res_intrinsics_inverts_affine():
 
 
 class FakeVGGT(torch.nn.Module):
-    point_head = track_head = None
-
     def forward(self, x):
         s, _, h, w = x.shape
         pose = torch.zeros(1, s, 9)
@@ -63,7 +61,7 @@ def test_run_writes_outputs_and_caches(tmp_path, monkeypatch):
     for i in range(3):
         Image.new("RGB", (80, 60), (i * 80, 0, 0)).save(tmp_path / "images" / f"{i}.jpg")
     calls = []
-    monkeypatch.setattr(poses_init.vggt_model, "load", lambda info: calls.append(1) or FakeVGGT())
+    monkeypatch.setattr(poses_init.vggt_model, "load", lambda info, chunk: calls.append(chunk) or FakeVGGT())
     info = device.DeviceInfo(torch.device("cpu"), torch.float32, "fake", 8.0, "full")
 
     rec = poses_init.run(Project(tmp_path), info, {"max_points": 1000})
@@ -81,7 +79,7 @@ def test_run_writes_outputs_and_caches(tmp_path, monkeypatch):
     assert len(trimesh.load(tmp_path / "vggt/preview.glb").geometry) == 1
 
     poses_init.run(Project(tmp_path), info, {"max_points": 1000})
-    assert calls == [1]  # deuxième appel servi par le cache
+    assert calls == [8]  # profil full : paquets de 8 vues ; deuxième appel servi par le cache
 
 
 def test_too_many_images_refused(tmp_path):
