@@ -197,6 +197,28 @@
     "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
     "memory_gib": 6.0,
     "profile": "degraded",
+    "dataset": "dtu_scan1_autre_processus_1500mo",
+    "image_shape": [
+      392,
+      518
+    ],
+    "torch": "2.7.1+cu128",
+    "heads": "camera+depth",
+    "depth_chunk": 2,
+    "budget_mb": 3520,
+    "budget_rule": "min(libre CUDA, total - occupé nvidia-smi) - 256 Mo, par processus",
+    "max_n_fitting": 0,
+    "rows": [
+      {
+        "n_images": 4,
+        "fits": false
+      }
+    ]
+  },
+  {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "memory_gib": 6.0,
+    "profile": "degraded",
     "dataset": "dtu_scan1",
     "image_shape": [
       392,
@@ -206,54 +228,54 @@
     "heads": "camera+depth",
     "depth_chunk": 2,
     "budget_mb": 4874,
-    "budget_rule": "VRAM libre au lancement - 256 Mo, plafond par processus",
+    "budget_rule": "min(libre CUDA, total - occupé nvidia-smi) - 256 Mo, par processus",
     "max_n_fitting": 28,
     "rows": [
       {
         "n_images": 4,
-        "time_s": 0.99,
+        "time_s": 0.91,
         "peak_mb": 3385,
         "reserved_mb": 4140,
         "fits": true
       },
       {
         "n_images": 8,
-        "time_s": 2.21,
+        "time_s": 1.97,
         "peak_mb": 3535,
         "reserved_mb": 4194,
         "fits": true
       },
       {
         "n_images": 12,
-        "time_s": 3.93,
+        "time_s": 3.27,
         "peak_mb": 3681,
         "reserved_mb": 4512,
         "fits": true
       },
       {
         "n_images": 16,
-        "time_s": 6.5,
+        "time_s": 4.74,
         "peak_mb": 3824,
         "reserved_mb": 4584,
         "fits": true
       },
       {
         "n_images": 20,
-        "time_s": 10.13,
+        "time_s": 6.5,
         "peak_mb": 4056,
         "reserved_mb": 4694,
         "fits": true
       },
       {
         "n_images": 24,
-        "time_s": 13.21,
+        "time_s": 8.41,
         "peak_mb": 4329,
         "reserved_mb": 4792,
         "fits": true
       },
       {
         "n_images": 28,
-        "time_s": 17.63,
+        "time_s": 10.89,
         "peak_mb": 4598,
         "reserved_mb": 4790,
         "fits": true
@@ -272,27 +294,27 @@
     "torch": "2.7.1+cu128",
     "heads": "camera+depth",
     "depth_chunk": 2,
-    "budget_mb": 4874,
-    "budget_rule": "VRAM libre au lancement - 256 Mo, plafond par processus",
+    "budget_mb": 4810,
+    "budget_rule": "min(libre CUDA, total - occupé nvidia-smi) - 256 Mo, par processus",
     "max_n_fitting": 24,
     "rows": [
       {
         "n_images": 16,
-        "time_s": 5.36,
+        "time_s": 4.9,
         "peak_mb": 3824,
         "reserved_mb": 4584,
         "fits": true
       },
       {
         "n_images": 20,
-        "time_s": 8.38,
+        "time_s": 7.58,
         "peak_mb": 4056,
         "reserved_mb": 4694,
         "fits": true
       },
       {
         "n_images": 24,
-        "time_s": 12.6,
+        "time_s": 40.41,
         "peak_mb": 4329,
         "reserved_mb": 4792,
         "fits": true

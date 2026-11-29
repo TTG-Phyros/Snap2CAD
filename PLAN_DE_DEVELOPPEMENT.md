@@ -368,7 +368,7 @@ Commits figés : VGGT `a288dd0`, Hunyuan3D-2 `f8db630`, CAD-Recode `03e3262`.
 **Règles :**
 - une étape GPU = un sous-processus ;
 - un seul modèle en VRAM ;
-- la VRAM de chaque processus est plafonnée à *libre au lancement − 256 Mo* (`device.cap_cuda_memory`) ;
+- la VRAM de chaque processus est plafonnée à *libre au lancement − 256 Mo* (`device.cap_cuda_memory` ; « libre » tient compte des autres processus via `nvidia-smi`) ;
 - le pic de VRAM est mesuré (`torch.cuda.max_memory_allocated`) et enregistré dans `project.json`.
 
 | Étape | Profil `full` (≥ 8 Go) | Profil `degraded` (6 Go) | Estimation VRAM (à mesurer) |
@@ -380,7 +380,7 @@ Commits figés : VGGT `a288dd0`, Hunyuan3D-2 `f8db630`, CAD-Recode `03e3262`.
 | Hunyuan3D-2mv | fp16, FlashVDM | **désactivé** (ou déchargement processeur sur demande) | ≈ 6 Go |
 | CAD-Recode | bf16, sdpa | bf16, sdpa | ≈ 3,5 Go |
 
-N₈ et N₆ sont fixés au jalon M0 par mesure sur la RTX 4060 et la RTX 3060 Laptop ([docs/benchmarks/M0-vggt.md](docs/benchmarks/M0-vggt.md)). Chaque processus plafonne sa VRAM à *libre au lancement − 256 Mo* (`device.cap_cuda_memory`) : sans ce plafond, Windows déborde en mémoire partagée au lieu d'échouer, et les étapes deviennent 2 à 3 fois plus lentes. **Mesuré : N₈ = 28** pour des photos 4:3, sous ce plafond (36 avec un bureau léger). **Mesuré : N₆ = 20** sur la 3060 sous ce plafond, une fois la tête de profondeur passée à des paquets de 2 vues et les têtes de points et de suivi retirées. Sans ces changements, N = 8 dépasse déjà la mémoire (#117).
+N₈ et N₆ sont fixés au jalon M0 par mesure sur la RTX 4060 et la RTX 3060 Laptop ([docs/benchmarks/M0-vggt.md](docs/benchmarks/M0-vggt.md)). Chaque processus plafonne sa VRAM à *libre au lancement − 256 Mo* (`device.cap_cuda_memory` ; « libre » tient compte des autres processus via `nvidia-smi`) : sans ce plafond, Windows déborde en mémoire partagée au lieu d'échouer, et les étapes deviennent 2 à 3 fois plus lentes. **Mesuré : N₈ = 28** pour des photos 4:3, sous ce plafond (36 avec un bureau léger). **Mesuré : N₆ = 20** sur la 3060 sous ce plafond, une fois la tête de profondeur passée à des paquets de 2 vues et les têtes de points et de suivi retirées. Sans ces changements, N = 8 dépasse déjà la mémoire (#117).
 
 ---
 
