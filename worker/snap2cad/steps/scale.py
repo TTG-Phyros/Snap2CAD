@@ -28,7 +28,7 @@ import numpy as np
 import pycolmap
 from PIL import Image
 
-from snap2cad.project import Project
+from snap2cad.project import Project, source_hash
 
 PARAMS: dict[str, Any] = {
     "sigma_px": 1.0,  # lissage gaussien avant le gradient
@@ -705,7 +705,11 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
         raise ValueError(f"Référence inconnue : {kind} (choix : {', '.join(REFERENCES)})")
     p = {**p, "reference_type": kind, "view": PARAMS, "fit3d": FIT3D, "table": TABLE, "checks": CHECKS,
          "sigma_floor_rel": SIGMA_FLOOR_REL}  # fmt: skip
-    versions = {"snap2cad": version("snap2cad"), "pycolmap": pycolmap.__version__}
+    versions = {
+        "snap2cad": version("snap2cad"),
+        "code": source_hash(__name__),
+        "pycolmap": pycolmap.__version__,
+    }
     ba_report = root / "ba_report.json"
     inputs = ["sparse", "masks", "images", *(["ba_report.json"] if ba_report.is_file() else [])]
     key = project.inputs_hash(inputs, p, versions)

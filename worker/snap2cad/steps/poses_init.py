@@ -21,7 +21,7 @@ from vggt.utils.pose_enc import pose_encoding_to_extri_intri
 from snap2cad import device
 from snap2cad.models import manifest
 from snap2cad.models import vggt as vggt_model
-from snap2cad.project import Project
+from snap2cad.project import Project, source_hash
 from snap2cad.project.ply import write_ply
 
 STEP = "poses_init"
@@ -108,7 +108,12 @@ def run(
     p = {**PARAMS, **(params or {})}
     root = project.root
     model_sha = manifest()[p["model"]]["files"][0]["sha256"]
-    versions = {"snap2cad": version("snap2cad"), "vggt": version("vggt"), "model": model_sha}
+    versions = {
+        "snap2cad": version("snap2cad"),
+        "code": source_hash(__name__),
+        "vggt": version("vggt"),
+        "model": model_sha,
+    }
     key = project.inputs_hash(["images"], p, versions)
     if not project.needs_run(STEP, key):
         return project.data["steps"][STEP]
