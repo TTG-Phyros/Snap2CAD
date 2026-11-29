@@ -77,3 +77,30 @@ def test_rotation_gap_ignores_frame_change_and_finds_drifted_view():
     b[3, :, :3] = pycolmap.Rotation3d(np.radians([10.0, 0, 0])).matrix() @ b[3, :, :3]
     gap = ba.rotation_gap(a, b)
     assert abs(gap[3] - 10) < 1.5 and np.median(gap) < 1.5
+
+
+def test_center_gap_ignores_similarity_and_finds_moved_center():
+    c = ba.centers(ring())
+    q = pycolmap.Rotation3d(np.array([0.3, -0.2, 0.5])).matrix()
+    b = 2.5 * c @ q.T + [1, 2, 3]
+    np.testing.assert_allclose(ba.center_gap(c, b), 0, atol=1e-9)
+    b[3] += [0.5, 0, 0]
+    gap = ba.center_gap(c, b)
+    assert gap.argmax() == 3 and gap[3] > 3 * np.median(gap)
+
+
+def test_adjust_with_position_priors_holds_unconstrained_view():
+    rng = np.random.default_rng(2)
+    extr, xyz = ring(), rng.uniform(-1, 1, (200, 3))
+    cam = pycolmap.Camera(model="SIMPLE_RADIAL", width=640, height=480, params=[800, 320, 240, 0], camera_id=1)
+    xy = np.stack([cam.img_from_cam(xyz @ e[:, :3].T + e[:, 3]) for e in extr])
+    mask = np.ones(xy.shape[:2], bool)
+    mask[3, 2:] = False  # vue 3 : 2 points seulement, pose indéterminée
+    start = extr.copy()
+    start[3, :, 3] += [0.3, -0.2, 0.1]  # départ décalé
+    names = [f"{i}.jpg" for i in range(len(extr))]
+    priors = {i + 1: c for i, c in enumerate(ba.centers(extr))}
+    rec, _ = ba.build(names, [cam], [1] * len(extr), start, xy, mask, xyz, np.zeros((len(xyz), 3), np.uint8))
+    ba.adjust(rec, refine_focal_length=False, priors=priors, sigma=0.01)
+    got = np.stack([rec.images[i + 1].cam_from_world.matrix() for i in range(len(extr))])
+    assert ba.center_gap(ba.centers(got), ba.centers(extr)).max() < 0.02
