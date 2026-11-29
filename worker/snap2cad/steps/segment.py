@@ -127,6 +127,37 @@ def mask_box(m: np.ndarray) -> Box:
     return float(xs.min()), float(ys.min()), float(xs.max() + 1), float(ys.max() + 1)
 
 
+def extend_box(
+    tracks: Tracks,
+    i: int,
+    ids: np.ndarray,
+    masks: dict[int, np.ndarray],
+    trusted: set[int],
+    hw: tuple[int, int],
+    k: int = 3,
+) -> Box | None:
+    """Boîte des points `ids` dans la photo i, élargie d'autant que le masque déborde de ces points dans les `k` photos
+    fiables les plus proches (ordre de prise de vue). Une zone sans points `ba` (noire, unie) manquerait sinon (#105)."""
+    if (box := tracks.box(i, ids, hw)) is None:
+        return None
+    margins = []
+    for j in sorted((trusted & tracks.obs.keys()) - {i}, key=lambda j: abs(j - i))[:k]:
+        if (pb := tracks.box(j, ids, masks[j].shape)) is None or not masks[j].any():
+            continue
+        mb, w, h = mask_box(masks[j]), pb[2] - pb[0], pb[3] - pb[1]
+        margins.append([(pb[0] - mb[0]) / w, (pb[1] - mb[1]) / h, (mb[2] - pb[2]) / w, (mb[3] - pb[3]) / h])
+    if not margins:
+        return box
+    left, top, right, bottom = np.maximum(np.median(margins, axis=0), 0)  # élargir seulement
+    w, h = box[2] - box[0], box[3] - box[1]
+    return (
+        max(box[0] - left * w, 0.0),
+        max(box[1] - top * h, 0.0),
+        min(box[2] + right * w, float(hw[1])),
+        min(box[3] + bottom * h, float(hw[0])),
+    )
+
+
 def lost_views(
     tracks: Tracks,
     masks: dict[int, np.ndarray],
@@ -194,6 +225,7 @@ def run(
     masks: dict[str, dict[int, np.ndarray]] = {t: {} for t in targets}  # n° de photo → masque
     tracks = Tracks(pycolmap.Reconstruction(root / "sparse"), frames) if guided else None
     prompts: dict[str, dict[str, list[float]]] = {t: {} for t in targets}  # photo → boîte reprojetée
+    undone: dict[str, dict[str, list[float]]] = {t: {} for t in targets}  # boîtes reprojetées annulées
     device.reset_peak_memory(info)
     salient: dict[int, np.ndarray] = {}  # n° de photo → masque BiRefNet
     if p["salient_rounds"]:  # avant SAM : les deux modèles ne sont jamais en VRAM ensemble
@@ -254,25 +286,46 @@ def run(
                     for obj_id, m in zip(obj_ids, (logits[:, 0] > 0).cpu().numpy(), strict=True):
                         masks[names[obj_id]][i] = m
 
+        def judge(target: str) -> tuple[np.ndarray, dict[int, float]]:
+            # Graines : les photos cliquées. Une photo relancée ne compte que si elle s'accorde ensuite.
+            hidden = masks["object"] if target == "reference" and "object" in masks else None
+            return lost_views(tracks, masks[target], clicked[target], p, hidden)
+
         prompt_and_propagate()
-        for _ in range(p["guide_rounds"] if tracks else 0):
-            added = False
-            for target in targets:
-                # Graines : les photos cliquées. Une photo relancée ne compte que si elle s'accorde ensuite.
-                hidden = masks["object"] if target == "reference" and "object" in masks else None
-                ids, judged = lost_views(tracks, masks[target], clicked[target], p, hidden)
+        # L'objet d'abord, jusqu'au bout : la référence est jugée avec ses masques définitifs (cachée ou non par
+        # l'objet), les mêmes qu'il soit rattrapé par le repli ou corrigé à la main au passage suivant (#105).
+        for target in targets if tracks else ():
+            tried: set[int] = set()
+            for _ in range(p["guide_rounds"]):
+                ids, judged = judge(target)
                 lost = {i: f for i, f in judged.items() if f < p["guide_lost"]}
-                for i in sorted(lost, key=lost.__getitem__):  # la plus perdue d'abord, une par tour
-                    hw = (frames[i]["height"], frames[i]["width"])
-                    if i in boxes[target] or (box := tracks.box(i, ids, hw)) is None:
-                        continue
-                    boxes[target][i] = box
-                    prompts[target][Path(frames[i]["file"]).name] = [round(v, 1) for v in box]
-                    added = True
+                trusted = clicked[target] | {i for i, f in judged.items() if f >= p["guide_trust"]}
+                boxed = (  # la plus perdue d'abord, une par tour
+                    (i, box)
+                    for i in sorted(lost, key=lost.__getitem__)
+                    if i not in tried
+                    and (
+                        box := extend_box(
+                            tracks, i, ids, masks[target], trusted, (frames[i]["height"], frames[i]["width"])
+                        )
+                    )
+                )
+                if (found := next(boxed, None)) is None:
                     break
-            if not added:
-                break
-            prompt_and_propagate()
+                i, box = found
+                tried.add(i)
+                name = Path(frames[i]["file"]).name
+                boxes[target][i], prompts[target][name] = box, [round(v, 1) for v in box]
+                before = dict(masks[target])
+                prompt_and_propagate()
+                # Relance gardée si la photo s'accorde ensuite avec les points et que les vues perdues diminuent.
+                _, judged = judge(target)
+                n_lost = sum(f < p["guide_lost"] for f in judged.values())
+                if judged.get(i, 0.0) < p["guide_lost"] or n_lost >= len(lost):
+                    # SAM suit chaque cible à part : les masques des autres cibles ne changent pas.
+                    masks[target] = before
+                    del boxes[target][i]
+                    undone[target][name] = prompts[target].pop(name)
 
         if salient and "object" in targets:
             ref = masks.get("reference", {})  # composante de l'objet : hors pièce ou carte vue par SAM
@@ -350,6 +403,7 @@ def run(
             "order": [Path(e["file"]).name for e in frames],
             "area_ratio": area,
             "guided_3d": prompts if guided else None,  # photos relancées avec une boîte reprojetée
+            "guided_3d_undone": undone if guided else None,  # relances annulées : sans gain (#105)
             # IoU SAM / BiRefNet sur les photos cliquées, et photos relancées avec la boîte BiRefNet
             "salient": {
                 "agree": None if salient_agree is None else round(salient_agree, 4),
