@@ -3,7 +3,9 @@
 Points ALIKED + SuperPoint suivis par le tracker VGGSfM dans des images T×T cadrées comme celles de VGGT
 (`poses_init`), ramenés en pixels pleine résolution. Départ : poses et profondeurs VGGT, focale EXIF (sinon
 VGGT). Une caméra par objectif. Filtrage des observations par erreur de reprojection entre deux ajustements.
-Sorties : `sparse/` (COLMAP binaire, pixels pleine résolution, unités VGGT), `ba_report.json`.
+Si les poses dérivent loin de VGGT (vues peu reliées), nouvel ajustement avec les centres VGGT en a priori.
+Sorties : `sparse/` (COLMAP binaire, pixels pleine résolution, unités VGGT), `ba_report.json`, `ba_tracks.npz`
+(cache des suivis).
 """
 
 from __future__ import annotations
@@ -48,7 +50,17 @@ PARAMS: dict[str, Any] = {
     # justes, ≥ 3,6° sur les séries fausses ; focale libre vs EXIF ≤ 4,7 % sur les séries justes.
     "max_vggt_gap_deg": 3.0,
     "max_focal_gap": 0.05,
+    # Repli si l'ajustement dérive (P90 des écarts à VGGT au-delà de `max_vggt_gap_deg` ou `max_center_gap`) :
+    # a priori de position sur les centres VGGT, écart type en fraction de la distance caméra-scène (0 : sans repli).
+    # Synthétique (#100) : 0,5 % ramène les séries qui dérivent de 12–30 mm à 3–5 mm ; appliqué partout, il tire
+    # aussi les séries justes vers les centres VGGT (faux de 5 à 16 mm) : Logitech__noref 3,7 → 8,4 mm.
+    "prior_sigma": 0.005,
+    # Écart des centres à VGGT (P90, fraction de la distance caméra-scène) : ≤ 8,3 % sur les séries justes, 12,7 %
+    # pour `Caddy__incomplete` (groupes de vues mal raccordés, rotations justes).
+    "max_center_gap": 0.10,
 }
+TRACK_PARAMS = ("track_resolution", "max_query_pts", "query_frame_num", "max_points_num", "fine_tracking")
+TRACKS = "ba_tracks.npz"  # cache des suivis, à la racine du projet
 
 
 def tracker_frames(paths: list[Path], affine: np.ndarray, hv: int, t: int) -> tuple[np.ndarray, np.ndarray]:
@@ -69,6 +81,35 @@ def tracker_frames(paths: list[Path], affine: np.ndarray, hv: int, t: int) -> tu
         out.append(np.asarray(im))
         aff.append(a)
     return np.stack(out), np.asarray(aff)
+
+
+def predict(
+    root: Path, names: list[str], pred: dict[str, np.ndarray], hv: int, tp: dict[str, Any], info: device.DeviceInfo
+) -> tuple[np.ndarray, ...]:
+    """Suivis VGGSfM dans les images du tracker : (xy (S, P, 2), vis (S, P), xyz, rgb, aff, pic VRAM en Mo)."""
+    # Profondeur et confiance VGGT complétées jusqu'au carré, comme les images du tracker.
+    pad = ((0, 0), ((SIZE - hv) // 2, SIZE - hv - (SIZE - hv) // 2), (0, 0))
+    points = unproject_depth_map_to_point_map(pred["depth"][..., None], pred["extrinsic"], pred["intrinsic"])
+    points = np.pad(points, (*pad, (0, 0)))
+    conf = np.pad(pred["depth_conf"], pad)
+    frames, aff = tracker_frames([root / "images" / n for n in names], pred["affine"], hv, tp["track_resolution"])
+    images = torch.from_numpy(frames).to(info.device).permute(0, 3, 1, 2).float().div(255)
+    device.reset_peak_memory(info)
+    with tracks.offline(), torch.no_grad(), device.autocast(info):
+        xy, vis, _, xyz, rgb = predict_tracks(
+            images,
+            conf=conf,
+            points_3d=points,
+            max_query_pts=tp["max_query_pts"],
+            query_frame_num=tp["query_frame_num"],
+            max_points_num=tp["max_points_num"],
+            keypoint_extractor="aliked+sp",
+            fine_tracking=tp["fine_tracking"],
+        )
+    peak = device.peak_memory_mb(info)
+    del images
+    torch.cuda.empty_cache()
+    return xy, vis, xyz, rgb, aff, peak
 
 
 def to_full_res(xy: np.ndarray, aff: np.ndarray) -> np.ndarray:
@@ -128,13 +169,48 @@ def errors(rec: pycolmap.Reconstruction, ids: dict[int, int], xy: np.ndarray, ma
 
 
 def adjust(
-    rec: pycolmap.Reconstruction, refine_principal_point: bool = False, refine_focal_length: bool = True
+    rec: pycolmap.Reconstruction,
+    refine_principal_point: bool = False,
+    refine_focal_length: bool = True,
+    priors: dict[int, np.ndarray] | None = None,
+    sigma: float = 0.0,
+    constant: list[int] | tuple[int, ...] = (),
 ) -> None:
+    """Ajustement robuste (Cauchy). Avec `priors` {id d'image : centre} : a priori de position isotrope d'écart
+    type `sigma` (pycolmap recale d'abord la reconstruction sur ces centres par similitude), poses des images
+    `constant` figées."""
     opts = pycolmap.BundleAdjustmentOptions()
     opts.refine_principal_point = refine_principal_point
     opts.refine_focal_length = refine_focal_length
     opts.loss_function_type = pycolmap.LossFunctionType.CAUCHY
-    pycolmap.bundle_adjustment(rec, opts)
+    if not priors:
+        pycolmap.bundle_adjustment(rec, opts)
+        return
+    config = pycolmap.BundleAdjustmentConfig()
+    for i in rec.reg_image_ids():
+        config.add_image(i)
+    for i in constant:
+        config.set_constant_cam_pose(i)
+    cov = np.eye(3) * sigma**2
+    pp = {i: pycolmap.PosePrior(c, cov, pycolmap.PosePriorCoordinateSystem.CARTESIAN) for i, c in priors.items()}
+    pycolmap.create_pose_prior_bundle_adjuster(
+        opts, pycolmap.PosePriorBundleAdjustmentOptions(), config, pp, rec
+    ).solve()
+
+
+def centers(extr: np.ndarray) -> np.ndarray:
+    """Centres de caméra (S, 3) de poses monde → caméra (S, 3|4, 4)."""
+    return -np.einsum("sji,sj->si", extr[:, :3, :3], extr[:, :3, 3])
+
+
+def center_gap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Écart (S,) entre deux jeux de centres (S, 3), au changement de repère près : similitude a → b
+    (Umeyama), puis |s·R·aᵢ + t − bᵢ| dans les unités de b."""
+    da, db = a - a.mean(0), b - b.mean(0)
+    u, d, vt = np.linalg.svd(db.T @ da)
+    e = np.diag([1.0, 1.0, np.sign(np.linalg.det(u @ vt))])
+    s = np.trace(np.diag(d) @ e) / (da**2).sum()
+    return np.linalg.norm(s * da @ (u @ e @ vt).T - db, axis=1)
 
 
 def rotation_gap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -180,31 +256,22 @@ def run(
     names = [str(n) for n in pred["names"]]
     exif = {Path(e["file"]).name: e for e in json.loads((root / "exif.json").read_text("utf-8"))["images"]}
     s, hv = pred["depth"].shape[:2]
-    t = p["track_resolution"]
 
-    # Suivis : profondeur et confiance VGGT complétées jusqu'au carré, comme les images du tracker.
-    pad = ((0, 0), ((SIZE - hv) // 2, SIZE - hv - (SIZE - hv) // 2), (0, 0))
-    points = unproject_depth_map_to_point_map(pred["depth"][..., None], pred["extrinsic"], pred["intrinsic"])
-    points = np.pad(points, (*pad, (0, 0)))
-    conf = np.pad(pred["depth_conf"], pad)
-    frames, aff = tracker_frames([root / "images" / n for n in names], pred["affine"], hv, t)
-    images = torch.from_numpy(frames).to(info.device).permute(0, 3, 1, 2).float().div(255)
-    device.reset_peak_memory(info)
-    with tracks.offline(), torch.no_grad(), device.autocast(info):
-        xy_t, vis, _, xyz, rgb = predict_tracks(
-            images,
-            conf=conf,
-            points_3d=points,
-            max_query_pts=p["max_query_pts"],
-            query_frame_num=p["query_frame_num"],
-            max_points_num=p["max_points_num"],
-            keypoint_extractor="aliked+sp",
-            fine_tracking=p["fine_tracking"],
-        )
-    peak = device.peak_memory_mb(info)
+    # Suivis en cache (≈ 4 min par série) : l'ajustement seul se relance quand ses paramètres changent.
+    tp = {k: p[k] for k in TRACK_PARAMS}
+    tkey = project.inputs_hash(["images", "vggt/predictions.npz"], tp, {"vggt": versions["vggt"], "models": shas})
+    cache, peak, cached = root / TRACKS, None, None
+    if cache.is_file():
+        with np.load(cache) as d:
+            if str(d["key"]) == tkey:
+                cached = [d[k] for k in ("xy", "vis", "xyz", "rgb", "aff")]
+    if cached:
+        xy_t, vis, xyz, rgb, aff = cached
+    else:
+        xy_t, vis, xyz, rgb, aff, peak = predict(root, names, pred, hv, tp, info)
+        np.savez_compressed(cache, key=tkey, xy=xy_t, vis=vis, xyz=xyz, rgb=rgb, aff=aff)
     t_tracks = time.perf_counter() - t0
-    del images
-    torch.cuda.empty_cache()
+    t = p["track_resolution"]
     xy = to_full_res(xy_t.astype(np.float64), aff)
 
     # Une caméra par objectif et taille d'image ; focale EXIF, sinon médiane VGGT du groupe.
@@ -233,44 +300,76 @@ def run(
 
     # Rejet initial avec les poses VGGT, puis ajustements successifs avec filtrage.
     scale = np.array([max(exif[n]["width"], exif[n]["height"]) / t for n in names])[:, None]
-    mask = vis > p["vis_thresh"]
-    rec, ids = build(names, cams, cam_of, pred["extrinsic"].astype(np.float64), xy, mask, xyz, rgb)
-    err = errors(rec, ids, xy, mask)
-    mask &= np.nan_to_num(err, nan=np.inf) < p["init_error_px"] * scale
-    rounds = [{"threshold_px": None, "observations": int(mask.sum()), "before": stats(err)}]
-    for r, thr in enumerate([None, *p["filter_px"]]):
-        if thr is not None:
-            mask &= np.nan_to_num(err, nan=np.inf) < thr * scale
+    extr0 = pred["extrinsic"].astype(np.float64)
+    mask0 = vis > p["vis_thresh"]
+    rec, ids = build(names, cams, cam_of, extr0, xy, mask0, xyz, rgb)
+    err0 = errors(rec, ids, xy, mask0)
+    mask0 &= np.nan_to_num(err0, nan=np.inf) < p["init_error_px"] * scale
+    c_vggt = centers(extr0)
+    dist = float(np.median(np.linalg.norm(c_vggt - np.median(xyz, 0), axis=1)))
+
+    def solve(sigma: float) -> tuple[pycolmap.Reconstruction, dict[int, int], np.ndarray, list[dict[str, Any]]]:
+        """Ajustements successifs avec filtrage depuis les poses VGGT ; `sigma` > 0 : a priori de position sur les
+        centres VGGT et poses VGGT figées pour les vues sous `min_observations`."""
+        rec, ids = build(names, cams, cam_of, extr0, xy, mask0, xyz, rgb)
+        err, mask = err0, mask0.copy()
+        priors = {i + 1: c for i, c in enumerate(c_vggt)} if sigma else None
+        rounds = [{"threshold_px": None, "observations": int(mask.sum()), "before": stats(err)}]
+        for r, thr in enumerate([None, *p["filter_px"]]):
+            if thr is not None:
+                mask &= np.nan_to_num(err, nan=np.inf) < thr * scale
+            extr = np.stack([rec.images[i + 1].cam_from_world.matrix() for i in range(s)])
+            xyz_now = xyz.astype(np.float64).copy()
+            for j, pid in ids.items():
+                xyz_now[j] = rec.points3D[pid].xyz
+            cams_now = [rec.cameras[c] for c in sorted(rec.cameras)]
+            if r == 1 and use_exif:
+                for c in cams_now:
+                    c.focal_length = f_exif[c.camera_id]
+            hold = []
+            if priors and r:  # repère des a priori = repère VGGT
+                hold = np.flatnonzero(mask[:, mask.sum(0) >= 2].sum(1) < p["min_observations"])
+                extr[hold] = extr0[hold]
+            rec, ids = build(names, cams_now, cam_of, extr, xy, mask, xyz_now, rgb)
+            adjust(rec, p["refine_principal_point"], r == 0 or not use_exif, priors, sigma, [i + 1 for i in hold])
+            err = errors(rec, ids, xy, mask)
+            rounds.append({"threshold_px": thr, "observations": int(np.isfinite(err).sum()), "after": stats(err)})
+            if r == 0 and not sigma:  # focale estimée sans l'EXIF : contrôle de cohérence
+                for c in cam_info:
+                    c["focal_free"] = round(float(rec.cameras[c["id"]].focal_length), 2)
+        return rec, ids, err, rounds
+
+    def gaps(rec: pycolmap.Reconstruction) -> tuple[np.ndarray, np.ndarray]:
+        """Écarts à VGGT par vue : rotation (degrés), centre (fraction de la distance caméra-scène)."""
         extr = np.stack([rec.images[i + 1].cam_from_world.matrix() for i in range(s)])
-        xyz_now = xyz.astype(np.float64).copy()
-        for j, pid in ids.items():
-            xyz_now[j] = rec.points3D[pid].xyz
-        cams = [rec.cameras[c] for c in sorted(rec.cameras)]
-        if r == 1 and use_exif:
-            for c in cams:
-                c.focal_length = f_exif[c.camera_id]
-        rec, ids = build(names, cams, cam_of, extr, xy, mask, xyz_now, rgb)
-        adjust(rec, p["refine_principal_point"], refine_focal_length=r == 0 or not use_exif)
-        err = errors(rec, ids, xy, mask)
-        rounds.append({"threshold_px": thr, "observations": int(np.isfinite(err).sum()), "after": stats(err)})
-        if r == 0:  # focale estimée sans l'EXIF : contrôle de cohérence
-            for c in cam_info:
-                c["focal_free"] = round(float(rec.cameras[c["id"]].focal_length), 2)
+        return rotation_gap(extr, extr0), center_gap(centers(extr), c_vggt) / dist
+
+    rec, ids, err, rounds = solve(0.0)
+    gap, cgap = gaps(rec)
+    # Vues ou groupes de vues peu reliés (#100) : l'ajustement dérive loin de VGGT (≈ 1°, ≈ 2 % près). Repli :
+    # centres VGGT en a priori, qui retiennent ces vues sans tirer les séries bien reliées.
+    drift = {"rotation_p90_deg": round(float(np.percentile(gap, 90)), 2),
+             "center_p90": round(float(np.percentile(cgap, 90)), 4)}  # fmt: skip
+    fallback = bool(p["prior_sigma"]) and (
+        drift["rotation_p90_deg"] > p["max_vggt_gap_deg"] or drift["center_p90"] > p["max_center_gap"]
+    )
+    if fallback:
+        rec, ids, err, rounds = solve(p["prior_sigma"] * dist)
+        gap, cgap = gaps(rec)
 
     shutil.rmtree(root / "sparse", ignore_errors=True)
     (root / "sparse").mkdir()
     rec.write(root / "sparse")
     obs = np.isfinite(err).sum(1)
-    extr = np.stack([rec.images[i + 1].cam_from_world.matrix() for i in range(s)])
-    gap = rotation_gap(extr, pred["extrinsic"].astype(np.float64))
     per_image = [
         {
             "name": n,
             "observations": int(o),
             "reproj_median_px": round(float(np.nanmedian(e)), 3) if o else None,
             "vggt_gap_deg": round(float(g), 2),
+            "vggt_center_gap": round(float(cg), 4),
         }
-        for n, o, e, g in zip(names, obs, err, gap, strict=True)
+        for n, o, e, g, cg in zip(names, obs, err, gap, cgap, strict=True)
     ]
     for c in cam_info:
         c["params"] = [round(float(v), 6) for v in rec.cameras[c["id"]].params]
@@ -288,6 +387,10 @@ def run(
         checks.append({"level": "warning", "code": "focal_mismatch", "cameras": bad,
                        "message": "Focale estimée et focale EXIF en désaccord : poses peu fiables, ou photo "
                                   "recadrée (zoom numérique)."})  # fmt: skip
+    if fallback:
+        checks.append({"level": "warning", "code": "pose_priors", **drift,
+                       "message": "Photos mal reliées entre elles : poses retenues par l'estimation initiale, "
+                                  "précision réduite (ajouter des photos entre les vues)."})  # fmt: skip
     report = {
         "camera_model": p["camera_model"],
         "cameras": cam_info,
@@ -298,6 +401,9 @@ def run(
         "mean_track_length": round(float(obs.sum() / max(len(ids), 1)), 2),
         "reproj_px": stats(err),
         "vggt_gap_deg": stats(gap),
+        "vggt_center_gap": stats(cgap),
+        "drift_without_priors": drift,
+        "pose_priors": fallback,
         "rounds": rounds,
         "images": per_image,
         "checks": checks,
