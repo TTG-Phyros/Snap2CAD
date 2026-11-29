@@ -92,7 +92,9 @@ def test_center_gap_ignores_similarity_and_finds_moved_center():
 def test_adjust_with_position_priors_holds_unconstrained_view():
     rng = np.random.default_rng(2)
     extr, xyz = ring(), rng.uniform(-1, 1, (200, 3))
-    cam = pycolmap.Camera(model="SIMPLE_RADIAL", width=640, height=480, params=[800, 320, 240, 0], camera_id=1)
+    cam = pycolmap.Camera(
+        model="SIMPLE_RADIAL", width=640, height=480, params=[800, 320, 240, 0], camera_id=1
+    )
     xy = np.stack([cam.img_from_cam(xyz @ e[:, :3].T + e[:, 3]) for e in extr])
     mask = np.ones(xy.shape[:2], bool)
     mask[3, 2:] = False  # vue 3 : 2 points seulement, pose indéterminée

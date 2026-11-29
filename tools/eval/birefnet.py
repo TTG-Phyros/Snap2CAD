@@ -53,19 +53,12 @@ def main() -> None:
         for proj in projects:
             series = proj.name[len("synth_") : -len(".s2c")]
             for img in sorted((proj / "images").glob("*.jpg")):
-                lab = np.asarray(
-                    Image.open(SYNTH / series / "labels" / f"{img.stem}.png")
-                )
+                lab = np.asarray(Image.open(SYNTH / series / "labels" / f"{img.stem}.png"))
                 gt, ref = lab == LABELS["object"], lab == LABELS["reference"]
                 if gt.mean() < 1e-4:
                     continue
                 t0 = time.perf_counter()
-                m = (
-                    birefnet.predict(
-                        model, np.asarray(Image.open(img).convert("RGB")), info
-                    )
-                    > 0.5
-                )
+                m = birefnet.predict(model, np.asarray(Image.open(img).convert("RGB")), info) > 0.5
                 times.append(time.perf_counter() - t0)
                 rows.append({
                     "series": series,
@@ -87,16 +80,10 @@ def main() -> None:
             "iou_mean": round(float(v.mean()), 4),
             "iou_median": round(float(np.median(v)), 4),
             "views_lost": int((v < LOST_IOU).sum()),
-            "iou_mean_largest": round(
-                float(np.mean([r["iou_largest"] for r in rows])), 4
-            ),
+            "iou_mean_largest": round(float(np.mean([r["iou_largest"] for r in rows])), 4),
             "views_lost_largest": int(sum(r["iou_largest"] < LOST_IOU for r in rows)),
-            "iou_mean_largest_no_ref": round(
-                float(np.mean([r["iou_largest_no_ref"] for r in rows])), 4
-            ),
-            "views_lost_largest_no_ref": int(
-                sum(r["iou_largest_no_ref"] < LOST_IOU for r in rows)
-            ),
+            "iou_mean_largest_no_ref": round(float(np.mean([r["iou_largest_no_ref"] for r in rows])), 4),
+            "views_lost_largest_no_ref": int(sum(r["iou_largest_no_ref"] < LOST_IOU for r in rows)),
             "series_iou_090": int(sum(np.mean(s) >= 0.9 for s in by_series.values())),
             "reference_taken_over_half": int(sum(x > 0.5 for x in refs)),
             "time_s_median": round(float(np.median(times[1:])), 3),
@@ -106,16 +93,10 @@ def main() -> None:
         }
         print(
             name,
-            {
-                k: x
-                for k, x in entry["models"][name].items()
-                if k not in ("series", "rows")
-            },
+            {k: x for k, x in entry["models"][name].items() if k not in ("series", "rows")},
         )
     data = json.loads(OUT.read_text("utf-8")) if OUT.exists() else []
-    OUT.write_text(
-        json.dumps([*data, entry], indent=2, ensure_ascii=False) + "\n", "utf-8"
-    )
+    OUT.write_text(json.dumps([*data, entry], indent=2, ensure_ascii=False) + "\n", "utf-8")
 
 
 if __name__ == "__main__":
