@@ -85,7 +85,7 @@ def main() -> None:
             "heads": "camera+depth",
             "depth_chunk": poses_init.DEPTH_CHUNK[info.profile],
             "budget_mb": round(info.budget_mb),
-            "budget_rule": f"VRAM libre au lancement - {device.VRAM_MARGIN_MB} Mo, plafond par processus",
+            "budget_rule": f"min(libre CUDA, total - occupé nvidia-smi) - {device.VRAM_MARGIN_MB} Mo, par processus",
             "max_n_fitting": max(ok, default=0),
             "rows": rows,
         }

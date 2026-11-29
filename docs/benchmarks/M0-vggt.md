@@ -17,7 +17,7 @@ Mesures sur la 4060, DTU scan1, modèle complet, sans plafond :
 
 `max_split_size_mb` et `garbage_collection_threshold` aggravent la situation, et `expandable_segments` n'existe pas sous Windows.
 
-**Parade (`device.cap_cuda_memory`, appelé par `device.detect`) :** chaque processus plafonne sa VRAM à *VRAM libre au lancement − 256 Mo* (`torch.cuda.set_per_process_memory_fraction`). Le contexte CUDA et ce qu'occupe déjà le bureau sont ainsi décomptés. L'allocateur vide son cache au lieu de déborder, et un vrai dépassement devient une `OutOfMemoryError` explicite. Le banc applique ce plafond : un N « tient » s'il passe sans OOM. Il mesure aussi le même modèle que l'étape `poses_init` (sans tête de points ni de suivi).
+**Parade (`device.cap_cuda_memory`, appelé par `device.detect`) :** chaque processus plafonne sa VRAM à *min(libre selon CUDA, total − occupé selon `nvidia-smi`) − 256 Mo* (`torch.cuda.set_per_process_memory_fraction`). Sous WDDM, `torch.cuda.mem_get_info` décompte une réserve du système mais pas la VRAM des autres processus (#119) : `nvidia-smi` ajoute le bureau, le navigateur ou une autre étape GPU. Le contexte CUDA du processus est décompté par les deux. L'allocateur vide son cache au lieu de déborder, et un vrai dépassement devient une `OutOfMemoryError` explicite. Le banc applique ce plafond : un N « tient » s'il passe sans OOM. Il mesure aussi le même modèle que l'étape `poses_init` (sans tête de points ni de suivi).
 
 ## RTX 4060 8 Go (profil `full`)
 
@@ -96,9 +96,20 @@ cuDNN selon la taille du lot. Recalcul de `poses_init` à 20 vues sur `dtu:1`, `
 `synth:Cole_Hardware_Hammer_Black__base` (dernière entrée de [`poses.json`](poses.json)) : rotations, centres et focales
 **identiques** aux poses en cache, pic de 4 054 à 4 178 Mo, étape complète en 15,5 à 18,0 s au lieu de 23,8 à 33,8 s.
 
-**Limite (#119).** Sous WDDM, `torch.cuda.mem_get_info` ne voit pas la VRAM des autres processus : il rend 5 130 Mo libres,
-qu'un autre processus tienne 1,5 Go ou rien. Le plafond reste donc à 4 874 Mo quelle que soit l'occupation du bureau.
-Avec un bureau plus chargé, le processus débordera en mémoire partagée au lieu de recevoir un plafond plus bas.
+**Autres processus (#119).** Sous WDDM, `torch.cuda.mem_get_info` rend 5 130 Mo libres, qu'un autre processus tienne
+1,5 Go ou rien. Avant #119, le plafond restait donc à 4 874 Mo quelle que soit l'occupation de la carte. Il prend
+maintenant le plus petit de ce que voit CUDA et de *total − occupé* selon `nvidia-smi` (même carte, désignée par son UUID) :
+
+| VRAM occupée ailleurs (`nvidia-smi` avant lancement) | plafond avant #119 | plafond après #119 | banc après #119 |
+|---|---:|---:|---|
+| ~560–670 Mio (bureau seul) | 4 874 Mo | 4 874 Mo (CUDA plus petit) | 20 vues 6,5 s, 24 vues 8,4 s, 28 vues 10,9 s |
+| ~930–980 Mio (bureau + 330 Mo tenus) | 4 874 Mo | 4 810 à 4 854 Mo | 20 vues 6,8 à 8,2 s ; 24 vues 18,8 à 40,4 s (débordement partiel) |
+| ~2 270 Mio (bureau + 1,5 Go tenus) | 4 874 Mo | 3 520 Mo | OOM dès 4 vues, au lieu d'un débordement en mémoire partagée |
+
+Tant que les autres processus occupent moins de ~1,1 Go, le plafond ne change pas : la réserve que CUDA décompte
+(~1 Go sur cette carte) reste la plus contraignante. Au-delà, il baisse de ce qu'ils occupent. Près de la limite (24 vues
+avec ~1 Go occupé), la marge de 256 Mo ne suffit pas toujours à éviter un débordement partiel. N₆ = 20 garde ~650 Mo de
+marge sur l'alloué et n'est pas concerné.
 
 Mesures d'avant le plafond (modèle complet, budget théorique 5 632 Mo comparé au seul alloué, réservé non relevé) :
 

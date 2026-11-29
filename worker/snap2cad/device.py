@@ -5,6 +5,7 @@ Les étapes passent par ce module : aucun `torch.cuda` en dur ailleurs.
 
 from __future__ import annotations
 
+import subprocess
 from dataclasses import dataclass
 
 import torch
@@ -38,6 +39,22 @@ def profile_for(memory_gib: float, kind: str) -> str:
     return "unsupported"
 
 
+def used_by_all_mb() -> float | None:
+    """VRAM occupée sur la carte par tous les processus (pilote NVIDIA), None si `nvidia-smi` est indisponible.
+
+    Sous WDDM, `torch.cuda.mem_get_info` ne voit pas la VRAM des autres processus (#119) : nvidia-smi, si.
+    """
+    uuid = torch.cuda.get_device_properties(0).uuid  # même carte que cuda:0, quel que soit l'ordre des GPU
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits", "-i", f"GPU-{uuid}"],
+            capture_output=True, text=True, timeout=10, check=True,
+        )  # fmt: skip
+        return float(out.stdout.strip())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def cap_cuda_memory() -> float:
     """Plafonne la VRAM du processus à (libre au premier appel − marge) et retourne ce plafond en Mo.
 
@@ -45,14 +62,20 @@ def cap_cuda_memory() -> float:
     l'allocateur de torch ne rend alors jamais son cache et le réservé dépasse la VRAM physique
     (VGGT, 8 images, RTX 4060 : 8,0 Go réservés pour 5,2 Go alloués, temps ×2 à ×3).
     Le plafond déclenche « vider le cache puis réessayer » et change un débordement silencieux en
-    `torch.OutOfMemoryError` explicite. Il tient compte de ce que le bureau occupe déjà (écran
-    branché sur la carte). Mesuré une seule fois par processus : les étapes tournent chacune dans le leur.
+    `torch.OutOfMemoryError` explicite. « Libre » est le plus petit de ce que voit CUDA (qui, sous WDDM,
+    décompte une réserve du système mais pas les autres processus) et de ce que laisse l'occupation de la
+    carte selon nvidia-smi (bureau, navigateur, autre étape GPU). Mesuré une seule fois par processus :
+    les étapes tournent chacune dans le leur.
     """
     global _budget_mb
     if _budget_mb is None:
         free, total = torch.cuda.mem_get_info()  # crée le contexte CUDA : il est donc déjà décompté
-        _budget_mb = max(free / 2**20 - VRAM_MARGIN_MB, 0.0)
-        torch.cuda.set_per_process_memory_fraction(_budget_mb * 2**20 / total)
+        free_mb, total_mb = free / 2**20, total / 2**20
+        used = used_by_all_mb()
+        if used is not None:
+            free_mb = min(free_mb, total_mb - used)
+        _budget_mb = max(free_mb - VRAM_MARGIN_MB, 0.0)
+        torch.cuda.set_per_process_memory_fraction(_budget_mb / total_mb)
     return _budget_mb
 
 
