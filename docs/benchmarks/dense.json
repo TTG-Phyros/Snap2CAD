@@ -1,0 +1,128 @@
+[
+  {
+    "date": "2026-11-29",
+    "commit": "92bdb2b",
+    "gpu": {
+      "total_mb": 6144.0,
+      "used_at_start_mb": 1183.0
+    },
+    "method": "dense.run : images non distordues (pycolmap), recadrage par vue sur le masque objet, COLMAP 3.11.1 PatchMatch CUDA (photométrique puis géométrique), fusion limitée aux masques ; VRAM = pic nvidia-smi − occupation au lancement",
+    "params": {
+      "margin": 0.15,
+      "min_mask_px": 500,
+      "patch_match": {
+        "window_radius": 5,
+        "num_iterations": 5,
+        "filter_min_num_consistent": 2
+      },
+      "fusion": {
+        "min_num_pixels": 3,
+        "max_reproj_error": 2.0,
+        "max_depth_error": 0.01,
+        "max_normal_error": 10.0
+      }
+    },
+    "summary": {
+      "degraded": {
+        "settings": {
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_ok": 2,
+        "n": 2,
+        "peak_vram_mb_max": 1682,
+        "duration_s_max": 1962.58,
+        "duration_s_median": 1729.4,
+        "n_points_median": 280039.0
+      },
+      "full": {
+        "settings": {
+          "max_image_size": 3200,
+          "num_src_images": 20,
+          "num_samples": 15
+        },
+        "n_ok": 2,
+        "n": 2,
+        "peak_vram_mb_max": 2876,
+        "duration_s_max": 1758.28,
+        "duration_s_median": 1714.425,
+        "n_points_median": 318175.5
+      }
+    },
+    "series": [
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "profile": "degraded",
+        "peak_vram_mb": 1570,
+        "duration_s": 1962.58,
+        "units": "mm",
+        "n_points": 474513,
+        "n_views": 20,
+        "crop_fraction": 0.3055,
+        "n_views_median": 4.0,
+        "tri_angle_median_deg": 76.13,
+        "time_s": {
+          "undistort": 4.2,
+          "patch_match": 1929.8,
+          "fusion": 8.7
+        },
+        "checks": []
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "profile": "degraded",
+        "peak_vram_mb": 1682,
+        "duration_s": 1496.22,
+        "units": "mm",
+        "n_points": 85565,
+        "n_views": 20,
+        "crop_fraction": 0.2924,
+        "n_views_median": 3.0,
+        "tri_angle_median_deg": 69.51,
+        "time_s": {
+          "undistort": 4.9,
+          "patch_match": 1467.9,
+          "fusion": 6.6
+        },
+        "checks": []
+      },
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "profile": "full",
+        "peak_vram_mb": 2876,
+        "duration_s": 1670.57,
+        "units": "mm",
+        "n_points": 541171,
+        "n_views": 20,
+        "crop_fraction": 0.3055,
+        "n_views_median": 4.0,
+        "tri_angle_median_deg": 78.37,
+        "time_s": {
+          "undistort": 4.6,
+          "patch_match": 1638.0,
+          "fusion": 8.3
+        },
+        "checks": []
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "profile": "full",
+        "peak_vram_mb": 2667,
+        "duration_s": 1758.28,
+        "units": "mm",
+        "n_points": 95180,
+        "n_views": 20,
+        "crop_fraction": 0.2924,
+        "n_views_median": 3.0,
+        "tri_angle_median_deg": 76.43,
+        "time_s": {
+          "undistort": 4.3,
+          "patch_match": 1731.5,
+          "fusion": 7.1
+        },
+        "checks": []
+      }
+    ]
+  }
+]
