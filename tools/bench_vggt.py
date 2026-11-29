@@ -22,6 +22,7 @@ from vggt.utils.load_fn import load_and_preprocess_images
 
 from snap2cad import device
 from snap2cad.models import vggt as vggt_model
+from snap2cad.steps import poses_init
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "benchmarks" / "vggt.json"
@@ -46,9 +47,7 @@ def main() -> None:
     assert paths, f"aucune image pour {pattern}"
     info = device.detect()
     assert info.device.type == "cuda" and info.budget_mb, "banc prévu pour NVIDIA"
-    model = vggt_model.load(info)
-    model.point_head = None  # comme poses_init
-    model.track_head = None
+    model = vggt_model.load(info, poses_init.DEPTH_CHUNK[info.profile])  # comme poses_init
     run(model, info, paths[:2])  # préchauffage (init cuDNN), non enregistré
 
     rows = []
@@ -84,6 +83,7 @@ def main() -> None:
             "image_shape": list(load_and_preprocess_images(paths[:1]).shape[-2:]),
             "torch": torch.__version__,
             "heads": "camera+depth",
+            "depth_chunk": poses_init.DEPTH_CHUNK[info.profile],
             "budget_mb": round(info.budget_mb),
             "budget_rule": f"VRAM libre au lancement - {device.VRAM_MARGIN_MB} Mo, plafond par processus",
             "max_n_fitting": max(ok, default=0),
