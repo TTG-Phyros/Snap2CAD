@@ -5597,5 +5597,432 @@
         "time_s": 18.02
       }
     ]
+  },
+  {
+    "date": "2026-11-30",
+    "commit": "503beef",
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "method": "vggt-1b bf16 (poses_init) puis ba (suivis VGGSfM ALIKED+SP, graine 0, pycolmap), alignement Umeyama sur les centres",
+    "n_views": 20,
+    "rotation_median_deg": {
+      "synth": 0.931
+    },
+    "ba_rotation_median_deg": {
+      "synth": 1.006
+    },
+    "ba_reproj_median_px": 0.54,
+    "scenes": [
+      {
+        "scene": "synth_Ecoforms_Plant_Container_Quadra_Turquoise_QP12__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.809,
+          "mean": 0.858,
+          "max": 1.487
+        },
+        "center_mm_median": 7.87,
+        "focal_ratio_median": 1.018,
+        "time_s": 16.43,
+        "ba": {
+          "rotation_deg": {
+            "median": 1.07,
+            "mean": 1.015,
+            "max": 1.209
+          },
+          "center_mm_median": 5.2,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.536,
+            "mean": 0.998,
+            "p90": 2.773
+          },
+          "n_points": 6708,
+          "checks": [
+            "weak_views",
+            "pose_priors"
+          ],
+          "time_s": 223.58
+        }
+      },
+      {
+        "scene": "synth_Shurtape_Gaffers_Tape_Silver_2_x_60_yd__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 1.915,
+          "mean": 1.991,
+          "max": 4.252
+        },
+        "center_mm_median": 7.91,
+        "focal_ratio_median": 1.1487,
+        "time_s": 16.94,
+        "ba": {
+          "rotation_deg": {
+            "median": 0.943,
+            "mean": 1.997,
+            "max": 11.267
+          },
+          "center_mm_median": 4.82,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.64,
+            "mean": 1.199,
+            "p90": 3.139
+          },
+          "n_points": 3992,
+          "checks": [
+            "weak_views",
+            "pose_drift",
+            "focal_mismatch",
+            "pose_priors"
+          ],
+          "time_s": 177.65
+        }
+      },
+      {
+        "scene": "synth_Markings_Desk_Caddy__incomplete",
+        "n_images": 18,
+        "rotation_deg": {
+          "median": 1.054,
+          "mean": 0.971,
+          "max": 1.408
+        },
+        "center_mm_median": 5.31,
+        "focal_ratio_median": 1.0413,
+        "time_s": 16.34,
+        "ba": {
+          "rotation_deg": {
+            "median": 0.366,
+            "mean": 0.477,
+            "max": 1.283
+          },
+          "center_mm_median": 2.32,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.544,
+            "mean": 1.009,
+            "p90": 2.776
+          },
+          "n_points": 11643,
+          "checks": [
+            "weak_views"
+          ],
+          "time_s": 188.33
+        }
+      },
+      {
+        "scene": "synth_Markings_Desk_Caddy__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.624,
+          "mean": 0.645,
+          "max": 1.252
+        },
+        "center_mm_median": 4.62,
+        "focal_ratio_median": 1.029,
+        "time_s": 17.78,
+        "ba": {
+          "rotation_deg": {
+            "median": 1.179,
+            "mean": 1.223,
+            "max": 2.521
+          },
+          "center_mm_median": 5.82,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.521,
+            "mean": 0.972,
+            "p90": 2.759
+          },
+          "n_points": 10069,
+          "checks": [],
+          "time_s": 187.64
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-30",
+    "commit": "503beef",
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "method": "vggt-1b bf16 (poses_init) puis ba (suivis VGGSfM ALIKED+SP, graine 1, pycolmap), alignement Umeyama sur les centres",
+    "n_views": 20,
+    "rotation_median_deg": {
+      "synth": 0.931
+    },
+    "ba_rotation_median_deg": {
+      "synth": 0.978
+    },
+    "ba_reproj_median_px": 0.54,
+    "scenes": [
+      {
+        "scene": "synth_Ecoforms_Plant_Container_Quadra_Turquoise_QP12__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.809,
+          "mean": 0.858,
+          "max": 1.487
+        },
+        "center_mm_median": 7.87,
+        "focal_ratio_median": 1.018,
+        "time_s": 16.43,
+        "ba": {
+          "rotation_deg": {
+            "median": 1.018,
+            "mean": 1.002,
+            "max": 1.247
+          },
+          "center_mm_median": 5.35,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.56,
+            "mean": 8.983,
+            "p90": 2.822
+          },
+          "n_points": 6789,
+          "checks": [
+            "weak_views",
+            "pose_priors"
+          ],
+          "time_s": 243.69
+        }
+      },
+      {
+        "scene": "synth_Shurtape_Gaffers_Tape_Silver_2_x_60_yd__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 1.915,
+          "mean": 1.991,
+          "max": 4.252
+        },
+        "center_mm_median": 7.91,
+        "focal_ratio_median": 1.1487,
+        "time_s": 16.94,
+        "ba": {
+          "rotation_deg": {
+            "median": 0.939,
+            "mean": 1.437,
+            "max": 7.67
+          },
+          "center_mm_median": 4.76,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.649,
+            "mean": 26.609,
+            "p90": 3.172
+          },
+          "n_points": 4047,
+          "checks": [
+            "weak_views",
+            "pose_drift",
+            "focal_mismatch",
+            "pose_priors"
+          ],
+          "time_s": 179.94
+        }
+      },
+      {
+        "scene": "synth_Markings_Desk_Caddy__incomplete",
+        "n_images": 18,
+        "rotation_deg": {
+          "median": 1.054,
+          "mean": 0.971,
+          "max": 1.408
+        },
+        "center_mm_median": 5.31,
+        "focal_ratio_median": 1.0413,
+        "time_s": 16.34,
+        "ba": {
+          "rotation_deg": {
+            "median": 0.445,
+            "mean": 0.525,
+            "max": 1.032
+          },
+          "center_mm_median": 1.79,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.49,
+            "mean": 0.902,
+            "p90": 2.618
+          },
+          "n_points": 8831,
+          "checks": [
+            "pose_priors"
+          ],
+          "time_s": 187.47
+        }
+      },
+      {
+        "scene": "synth_Markings_Desk_Caddy__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.624,
+          "mean": 0.645,
+          "max": 1.252
+        },
+        "center_mm_median": 4.62,
+        "focal_ratio_median": 1.029,
+        "time_s": 17.78,
+        "ba": {
+          "rotation_deg": {
+            "median": 1.151,
+            "mean": 1.204,
+            "max": 2.044
+          },
+          "center_mm_median": 6.76,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.52,
+            "mean": 0.962,
+            "p90": 2.752
+          },
+          "n_points": 10458,
+          "checks": [
+            "pose_priors"
+          ],
+          "time_s": 215.46
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-30",
+    "commit": "503beef",
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "method": "vggt-1b bf16 (poses_init) puis ba (suivis VGGSfM ALIKED+SP, graine 2, pycolmap), alignement Umeyama sur les centres",
+    "n_views": 20,
+    "rotation_median_deg": {
+      "synth": 0.931
+    },
+    "ba_rotation_median_deg": {
+      "synth": 0.965
+    },
+    "ba_reproj_median_px": 0.536,
+    "scenes": [
+      {
+        "scene": "synth_Ecoforms_Plant_Container_Quadra_Turquoise_QP12__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.809,
+          "mean": 0.858,
+          "max": 1.487
+        },
+        "center_mm_median": 7.87,
+        "focal_ratio_median": 1.018,
+        "time_s": 16.43,
+        "ba": {
+          "rotation_deg": {
+            "median": 0.794,
+            "mean": 0.823,
+            "max": 1.409
+          },
+          "center_mm_median": 4.92,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.546,
+            "mean": 1.017,
+            "p90": 2.835
+          },
+          "n_points": 6444,
+          "checks": [
+            "weak_views",
+            "pose_priors"
+          ],
+          "time_s": 239.04
+        }
+      },
+      {
+        "scene": "synth_Shurtape_Gaffers_Tape_Silver_2_x_60_yd__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 1.915,
+          "mean": 1.991,
+          "max": 4.252
+        },
+        "center_mm_median": 7.91,
+        "focal_ratio_median": 1.1487,
+        "time_s": 16.94,
+        "ba": {
+          "rotation_deg": {
+            "median": 1.136,
+            "mean": 1.396,
+            "max": 3.99
+          },
+          "center_mm_median": 4.32,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.648,
+            "mean": 59.353,
+            "p90": 3.239
+          },
+          "n_points": 3974,
+          "checks": [
+            "weak_views",
+            "focal_mismatch",
+            "pose_priors"
+          ],
+          "time_s": 180.33
+        }
+      },
+      {
+        "scene": "synth_Markings_Desk_Caddy__incomplete",
+        "n_images": 18,
+        "rotation_deg": {
+          "median": 1.054,
+          "mean": 0.971,
+          "max": 1.408
+        },
+        "center_mm_median": 5.31,
+        "focal_ratio_median": 1.0413,
+        "time_s": 16.34,
+        "ba": {
+          "rotation_deg": {
+            "median": 0.733,
+            "mean": 0.814,
+            "max": 1.449
+          },
+          "center_mm_median": 2.29,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.49,
+            "mean": 0.905,
+            "p90": 2.622
+          },
+          "n_points": 8132,
+          "checks": [
+            "pose_priors"
+          ],
+          "time_s": 189.2
+        }
+      },
+      {
+        "scene": "synth_Markings_Desk_Caddy__noir",
+        "n_images": 20,
+        "rotation_deg": {
+          "median": 0.624,
+          "mean": 0.645,
+          "max": 1.252
+        },
+        "center_mm_median": 4.62,
+        "focal_ratio_median": 1.029,
+        "time_s": 17.78,
+        "ba": {
+          "rotation_deg": {
+            "median": 1.931,
+            "mean": 1.911,
+            "max": 3.08
+          },
+          "center_mm_median": 7.28,
+          "focal_ratio_median": 1.0,
+          "reproj_px": {
+            "median": 0.525,
+            "mean": 0.975,
+            "p90": 2.792
+          },
+          "n_points": 10097,
+          "checks": [],
+          "time_s": 189.74
+        }
+      }
+    ]
   }
 ]

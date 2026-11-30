@@ -36,6 +36,7 @@ PARAMS: dict[str, Any] = {
     "query_frame_num": 8,
     "max_points_num": 4096,  # points suivis par lot (VGGT : 163840, déborde de 6 Go)
     "fine_tracking": True,
+    "track_seed": 0,  # graine du tirage des points de requête du tracker (`torch.randperm`) : suivis reproductibles
     "vis_thresh": 0.2,
     "camera_model": "SIMPLE_RADIAL",  # ou RADIAL
     # Smartphone : point principal à quelques px du centre ; libre, il dérive (MobileBrick : 0,37° → 0,52°).
@@ -59,7 +60,14 @@ PARAMS: dict[str, Any] = {
     # pour `Caddy__incomplete` (groupes de vues mal raccordés, rotations justes).
     "max_center_gap": 0.10,
 }
-TRACK_PARAMS = ("track_resolution", "max_query_pts", "query_frame_num", "max_points_num", "fine_tracking")
+TRACK_PARAMS = (
+    "track_resolution",
+    "max_query_pts",
+    "query_frame_num",
+    "max_points_num",
+    "fine_tracking",
+    "track_seed",
+)
 TRACKS = "ba_tracks.npz"  # cache des suivis, à la racine du projet
 
 
@@ -102,6 +110,7 @@ def predict(
     )
     images = torch.from_numpy(frames).to(info.device).permute(0, 3, 1, 2).float().div(255)
     device.reset_peak_memory(info)
+    torch.manual_seed(tp["track_seed"])  # tous les périphériques (CPU, CUDA, MPS)
     with tracks.offline(), torch.no_grad(), device.autocast(info):
         xy, vis, _, xyz, rgb = predict_tracks(
             images,
