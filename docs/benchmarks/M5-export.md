@@ -58,8 +58,33 @@ et GLB.
 - Hammer remonte un avertissement `scale_reference_height_mm` : un contrôle de `scale.json` est hors limite sur ce
   projet. `report.json` le rapporte comme prévu ; ce n'est pas un défaut de l'export.
 
+## Ouverture dans Fusion 360
+
+Exports au plafond par défaut (20 000 triangles pour le STEP), importés par l'API de Fusion 360 (scripts, pas
+l'interface), documents fermés sans enregistrement. Taille attendue : `mesh.size` de `report.json`.
+
+| Fichier | Import | Temps | Corps obtenu | Taille X × Y × Z (mm) | Écart (mm) |
+|---|---|---:|---|---|---|
+| Pony `.step` | OK | 19,5 s | 1 corps surfacique (coque ouverte), 19 999 faces | 221,31 × 163,38 × 29,09 | −0,25 / −0,04 / −0,10 |
+| Pony `.stl` | OK (mm choisi) | 2,8 s | maillage, 950 481 triangles | 221,56 × 163,42 × 29,18 | 0 / 0 / −0,01 (arrondi) |
+| Pony `.obj` | OK (mm choisi) | 6,1 s | maillage, 950 481 triangles | 221,56 × 163,42 × 29,18 | 0 / 0 / −0,01 (arrondi) |
+| Hammer `.step` | OK | 9,6 s | 1 corps surfacique (coque ouverte), 19 997 faces | 293,35 × 74,53 × 103,21 | +0,01 / 0 / +0,01 |
+| Hammer `.stl` | OK (mm choisi) | 0,8 s | maillage, 279 547 triangles | 293,34 × 74,53 × 103,20 | 0 |
+| Hammer `.obj` | OK (mm choisi) | 1,0 s | maillage, 279 547 triangles | 293,34 × 74,53 × 103,20 | 0 |
+| Hammer `.glb` | **KO** | — | — | — | `Unsupport file format` |
+
+- **STEP :** l'unité déclarée (mm) est respectée. Le STEP de Pony est 0,25 mm plus court en X (0,1 %), un peu plus
+  que l'écart de boîte relu par OCCT (0,18 mm) : c'est l'effet de la simplification à 20 000 triangles, qui rogne
+  les extrémités.
+- **STL et OBJ :** ces formats n'ont pas d'unité. L'API demande d'en choisir une à chaque import ; en mm, l'échelle
+  est exacte. Un import manuel laissé dans une autre unité donnerait une mauvaise échelle : le rapport et
+  l'interface devront dire que ces fichiers sont en mm.
+- **GLB :** Fusion n'importe pas le glTF (maillages : STL, OBJ, 3MF seulement). Le GLB sert à l'aperçu et aux
+  outils 3D, pas à la CAO ; le STEP, le STL et l'OBJ couvrent Fusion.
+
 ## Non vérifié ici
 
-- Ouverture dans **FreeCAD et Fusion 360** : aucun des deux n'est installé sur ce poste. La relecture par OCCT
-  (le noyau de FreeCAD) et l'unité déclarée en mm en sont un indice, pas la preuve : c'est le critère de #57.
+- Ouverture dans **FreeCAD** : il n'est pas installé sur ce poste. La relecture par OCCT (le noyau de FreeCAD) en
+  est un indice, pas la preuve : critère de #57.
+- Unité proposée par défaut par la boîte de dialogue d'insertion de maillage de Fusion (import à la main).
 - Exports d'un mesh fermé (`closed`) sur ces séries réelles : seule la sphère du test a été exportée en solide.
