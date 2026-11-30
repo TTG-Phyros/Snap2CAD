@@ -1,0 +1,282 @@
+[
+  {
+    "date": "2026-11-30",
+    "commit": "2c03f6a",
+    "method": "export.run sur mesh.ply (mesh ouvert, PARAMS par défaut) pour plusieurs plafonds de triangles du STEP ; relecture trimesh (STL, OBJ, PLY, GLB) et STEPControl_Reader d'OCCT (STEP) ; dist_to_mesh = distance des sommets du mesh complet à la surface du STEP simplifié",
+    "params": {
+      "step_max_triangles": 20000
+    },
+    "series": [
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "step_max_triangles": 5000,
+        "n_triangles": 950481,
+        "size_mm": [
+          221.5601,
+          163.4161,
+          29.185
+        ],
+        "duration_s": 22.77,
+        "times_s": {
+          "mesh_formats": 3.61,
+          "step": 18.41
+        },
+        "mbytes": {
+          "stl": 45.32,
+          "obj": 53.46,
+          "ply": 23.14,
+          "glb": 18.15,
+          "step": 5.03
+        },
+        "step": {
+          "n_triangles": 5000,
+          "solid": false,
+          "dist_to_mesh": {
+            "p50": 0.0613,
+            "p90": 0.1736,
+            "p99": 0.3309
+          }
+        },
+        "step_read": {
+          "read": true,
+          "read_s": 2.68,
+          "valid": true
+        },
+        "bbox_err_mm": {
+          "stl": 0.0,
+          "obj": 0.0,
+          "ply": 0.0,
+          "glb": 0.0,
+          "step": 0.4246
+        },
+        "warnings": []
+      },
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "step_max_triangles": 20000,
+        "n_triangles": 950481,
+        "size_mm": [
+          221.5601,
+          163.4161,
+          29.185
+        ],
+        "duration_s": 27.04,
+        "times_s": {
+          "mesh_formats": 3.56,
+          "step": 22.53
+        },
+        "mbytes": {
+          "stl": 45.32,
+          "obj": 53.46,
+          "ply": 23.14,
+          "glb": 18.15,
+          "step": 20.7
+        },
+        "step": {
+          "n_triangles": 19999,
+          "solid": false,
+          "dist_to_mesh": {
+            "p50": 0.0249,
+            "p90": 0.0675,
+            "p99": 0.1247
+          }
+        },
+        "step_read": {
+          "read": true,
+          "read_s": 11.32,
+          "valid": true
+        },
+        "bbox_err_mm": {
+          "stl": 0.0,
+          "obj": 0.0,
+          "ply": 0.0,
+          "glb": 0.0,
+          "step": 0.1763
+        },
+        "warnings": []
+      },
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "step_max_triangles": 50000,
+        "n_triangles": 950481,
+        "size_mm": [
+          221.5601,
+          163.4161,
+          29.185
+        ],
+        "duration_s": 36.35,
+        "times_s": {
+          "mesh_formats": 3.15,
+          "step": 31.73
+        },
+        "mbytes": {
+          "stl": 45.32,
+          "obj": 53.46,
+          "ply": 23.14,
+          "glb": 18.15,
+          "step": 52.0
+        },
+        "step": {
+          "n_triangles": 50000,
+          "solid": false,
+          "dist_to_mesh": {
+            "p50": 0.013,
+            "p90": 0.0349,
+            "p99": 0.0634
+          }
+        },
+        "step_read": {
+          "read": true,
+          "read_s": 29.86,
+          "valid": true
+        },
+        "bbox_err_mm": {
+          "stl": 0.0,
+          "obj": 0.0,
+          "ply": 0.0,
+          "glb": 0.0,
+          "step": 0.0796
+        },
+        "warnings": []
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "step_max_triangles": 5000,
+        "n_triangles": 279547,
+        "size_mm": [
+          293.3415,
+          74.5293,
+          103.2014
+        ],
+        "duration_s": 4.46,
+        "times_s": {
+          "mesh_formats": 0.65,
+          "step": 3.68
+        },
+        "mbytes": {
+          "stl": 13.33,
+          "obj": 15.21,
+          "ply": 6.81,
+          "glb": 5.34,
+          "step": 5.01
+        },
+        "step": {
+          "n_triangles": 5000,
+          "solid": false,
+          "dist_to_mesh": {
+            "p50": 0.0842,
+            "p90": 0.2322,
+            "p99": 0.4374
+          }
+        },
+        "step_read": {
+          "read": true,
+          "read_s": 1.14,
+          "valid": true
+        },
+        "bbox_err_mm": {
+          "stl": 0.0,
+          "obj": 0.0,
+          "ply": 0.0,
+          "glb": 0.0,
+          "step": 0.2861
+        },
+        "warnings": [
+          "scale_reference_height_mm"
+        ]
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "step_max_triangles": 20000,
+        "n_triangles": 279547,
+        "size_mm": [
+          293.3415,
+          74.5293,
+          103.2014
+        ],
+        "duration_s": 6.42,
+        "times_s": {
+          "mesh_formats": 0.59,
+          "step": 5.68
+        },
+        "mbytes": {
+          "stl": 13.33,
+          "obj": 15.21,
+          "ply": 6.81,
+          "glb": 5.34,
+          "step": 20.65
+        },
+        "step": {
+          "n_triangles": 19999,
+          "solid": false,
+          "dist_to_mesh": {
+            "p50": 0.0295,
+            "p90": 0.0855,
+            "p99": 0.1713
+          }
+        },
+        "step_read": {
+          "read": true,
+          "read_s": 5.46,
+          "valid": true
+        },
+        "bbox_err_mm": {
+          "stl": 0.0,
+          "obj": 0.0,
+          "ply": 0.0,
+          "glb": 0.0,
+          "step": 0.0089
+        },
+        "warnings": [
+          "scale_reference_height_mm"
+        ]
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "step_max_triangles": 50000,
+        "n_triangles": 279547,
+        "size_mm": [
+          293.3415,
+          74.5293,
+          103.2014
+        ],
+        "duration_s": 10.56,
+        "times_s": {
+          "mesh_formats": 0.59,
+          "step": 9.82
+        },
+        "mbytes": {
+          "stl": 13.33,
+          "obj": 15.21,
+          "ply": 6.81,
+          "glb": 5.34,
+          "step": 51.89
+        },
+        "step": {
+          "n_triangles": 49999,
+          "solid": false,
+          "dist_to_mesh": {
+            "p50": 0.0132,
+            "p90": 0.0393,
+            "p99": 0.0778
+          }
+        },
+        "step_read": {
+          "read": true,
+          "read_s": 30.09,
+          "valid": true
+        },
+        "bbox_err_mm": {
+          "stl": 0.0,
+          "obj": 0.0,
+          "ply": 0.0,
+          "glb": 0.0,
+          "step": 0.023
+        },
+        "warnings": [
+          "scale_reference_height_mm"
+        ]
+      }
+    ]
+  }
+]
