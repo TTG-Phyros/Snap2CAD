@@ -12,6 +12,10 @@
 3. Attributs par sommet (plan §5.2) repris du point du nuage le plus proche : couleur, `source`, `confidence`,
    `n_views`, `tri_angle_deg`. Un sommet à plus de `max_dist_spacing` × l'espacement médian du nuage n'est
    pas mesuré (bouchage de trou par Poisson) : `source` = 1 (généré), `confidence` = 0.
+4. Primitives (`fit_primitives`, #53) : chaque zone connexe de sommets `généré` (grande face noire sans texture,
+   où PatchMatch ne trouve rien) est bordée de points mesurés. Plans et cylindres y sont ajustés par RANSAC ; les
+   sommets de la zone proches d'une primitive y sont projetés et deviennent `source` = 2 (mesuré-ajusté, sous-type
+   de mesuré). σ dédié : écart quadratique moyen des points d'appui à la primitive, par primitive dans le résultat.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import trimesh
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import breadth_first_order, connected_components
 
+from snap2cad.geometry import primitives
 from snap2cad.project import Project, source_hash
 from snap2cad.project.ply import read_ply, write_ply
 
@@ -37,6 +42,19 @@ PARAMS: dict[str, Any] = {
     "density_quantile": 0.02,  # part des sommets de plus faible densité Poisson retirés
     "min_component": 0.02,  # composantes de moins de cette part des triangles de la plus grande : retirées
     "max_dist_spacing": 3.0,  # au-delà (× espacement médian du nuage) : sommet `généré`
+    # Primitives sur les zones `généré` (longueurs en espacements médians du nuage) :
+    "fit_primitives": False,  # désactivé tant que le gain n'est pas mesuré sur grandes faces (#53, bloqué par #130)
+    "min_region": 50,  # zones de moins de sommets : laissées `généré`
+    "support_k": 8,  # points d'appui : les k plus proches du nuage pour chaque sommet de la zone
+    "max_primitives": 3,  # par zone (un trou peut couvrir plusieurs faces)
+    "min_support": 30,  # inliers minimum d'une primitive
+    "min_coverage": 0.8,  # part des points d'appui expliquée par les primitives de la zone, sinon forme libre
+    "fit_tol_spacing": 2.0,  # tolérance RANSAC
+    "max_offset_spacing": 15.0,  # sommet plus loin de la primitive : laissé `généré`
+    "max_radius_spacing": 2000.0,  # cylindre de rayon plus grand : écarté (c'est un plan)
+    "max_gap_spacing": 10.0,  # cylindre : vide angulaire maximal entre inliers (longueur d'arc), hors grand vide
+    "max_open_deg": 150.0,  # secteur sans point d'appui maximal vu d'un sommet comblé (180 : enveloppe)
+    "max_ring_points": 500,  # points d'appui tirés par primitive pour ce test
 }
 ATTRS = ("red", "green", "blue", "source", "confidence", "n_views", "tri_angle_deg")
 
@@ -136,6 +154,96 @@ def orient(f: np.ndarray, v: np.ndarray, ref: np.ndarray) -> tuple[np.ndarray, n
     return np.where((vote < 0)[lab, None], g[:, ::-1], g).astype(np.int32), keep
 
 
+def ok_arc(prim: dict[str, Any], x: np.ndarray, spacing: float, p: dict[str, Any]) -> bool:
+    """Cylindre plausible : rayon borné (sinon c'est un plan) et inliers sans vide angulaire hors du grand vide
+    (un cylindre tangent à deux faces d'une arête n'a d'inliers que sur deux bandes)."""
+    if prim["radius"] >= p["max_radius_spacing"] * spacing:
+        return False
+    gaps = primitives.arc_gaps(prim, x)[1]
+    return len(gaps) < 2 or gaps[1] * prim["radius"] <= p["max_gap_spacing"] * spacing
+
+
+def fit_primitives(
+    v: np.ndarray,
+    f: np.ndarray,
+    far: np.ndarray,
+    xyz: np.ndarray,
+    nrm: np.ndarray,
+    spacing: float,
+    p: dict[str, Any],
+) -> tuple[np.ndarray, np.ndarray, list[dict[str, Any]]]:
+    """Zones de sommets `far` : primitives ajustées sur les points du nuage qui les bordent, sommets projetés.
+    Retourne (sommets, masque des sommets ajustés, primitives retenues avec leur σ)."""
+    v, fitted, out = v.copy(), np.zeros(len(v), bool), []
+    e = f[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    e = e[far[e[:, 0]] & far[e[:, 1]]]
+    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v),) * 2))
+    tol, max_off = p["fit_tol_spacing"] * spacing, p["max_offset_spacing"] * spacing
+    rng = np.random.default_rng(0)
+    regions = np.unique(lab[far], return_counts=True)
+    for r in regions[0][regions[1] >= p["min_region"]]:
+        idx = np.flatnonzero(far & (lab == r))
+        nb = nearest(xyz, v[idx], p["support_k"])[0]
+        sup = np.unique(nb)
+        left, prims = np.ones(len(sup), bool), []
+        owner = np.full(len(sup), -1)  # primitive de chaque point d'appui
+        for _ in range(p["max_primitives"]):
+            cands = [
+                primitives.ransac(k, xyz[sup[left]], nrm[sup[left]], tol, rng=rng)
+                for k in ("plane", "cylinder")
+            ]
+            cands = [
+                (pr, m)
+                for pr, m in cands
+                if pr is not None
+                and m.sum() >= p["min_support"]
+                and (pr["kind"] == "plane" or ok_arc(pr, xyz[sup[left][m]], spacing, p))
+            ]
+            if not cands:
+                break
+            # Un plan est un cylindre de rayon infini : le cylindre doit faire nettement mieux.
+            pr, m = max(cands, key=lambda c: c[1].sum() * (1.0 if c[0]["kind"] == "plane" else 1 / 1.1))
+            pts = sup[left][m]
+            sigma = float(np.sqrt(np.mean(primitives.distance(pr, xyz[pts]) ** 2)))
+            owner[np.flatnonzero(left)[m]] = len(prims)
+            start = primitives.arc_gaps(pr, xyz[pts])[0] if pr["kind"] == "cylinder" else 0.0
+            ring = (
+                pts
+                if len(pts) <= p["max_ring_points"]
+                else rng.choice(pts, p["max_ring_points"], replace=False)
+            )
+            prims.append((pr, sigma, len(pts), primitives.uv(pr, xyz[ring], start), start))
+            left[np.flatnonzero(left)[m]] = False
+        # Forme libre (sphère, poignée) : des primitives s'y ajustent par morceaux sans tout expliquer.
+        if not prims or (~left).mean() < p["min_coverage"]:
+            continue
+        # Chaque sommet suit la primitive qui porte la majorité de ses points d'appui : pas d'extrapolation
+        # d'une face sur sa voisine.
+        votes = owner[np.searchsorted(sup, nb)]
+        counts = np.stack([(votes == j).sum(1) for j in range(len(prims))])
+        best = counts.argmax(0)
+        dist = np.abs(np.stack([primitives.distance(pr, v[idx]) for pr, *_ in prims]))
+        ok = (2 * counts.max(0) > nb.shape[1]) & (dist[best, np.arange(len(idx))] <= max_off)
+        for j, (pr, sigma, n_sup, ring, start) in enumerate(prims):
+            sel = idx[ok & (best == j)]
+            # Interpolation seulement : les points d'appui de sa primitive doivent cerner le sommet.
+            if len(sel):
+                sel = sel[primitives.enclosed(primitives.uv(pr, v[sel], start), ring, p["max_open_deg"])]
+            if not len(sel):
+                continue
+            v[sel] = primitives.project(pr, v[sel])
+            fitted[sel] = True
+            out.append(
+                {
+                    **{k: np.round(x, 6).tolist() if isinstance(x, np.ndarray) else x for k, x in pr.items()},
+                    "sigma": round(sigma, 4),  # σ dédié (unités du nuage)
+                    "n_support": n_sup,
+                    "n_vertices": len(sel),
+                }
+            )
+    return v, fitted, out
+
+
 def mesh_cloud(xyz: np.ndarray, normals: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
     """Poisson et nettoyage : (sommets (N, 3), triangles (M, 3))."""
     pcd = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(xyz))
@@ -183,6 +291,11 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
     far = dist > p["max_dist_spacing"] * spacing
     attrs["source"] = np.where(far, 1, attrs["source"]).astype(np.uint8)
     attrs["confidence"] = np.where(far, 0, attrs["confidence"]).astype(np.float32)
+    fitted, prims = np.zeros(len(verts), bool), []
+    if p["fit_primitives"]:
+        nrm = np.c_[pts["nx"], pts["ny"], pts["nz"]].astype(np.float64)
+        verts, fitted, prims = fit_primitives(verts, tris, far, xyz, nrm, spacing, p)
+        attrs["source"][fitted] = 2  # mesuré-ajusté
     write_ply(root / "mesh.ply", verts, tris, **attrs)
 
     units = project.data["steps"].get("dense", {}).get("result", {}).get("units")
@@ -216,7 +329,9 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
             "dist_to_cloud": {
                 q: round(float(np.percentile(dist, v)), 4) for q, v in (("p50", 50), ("p90", 90))
             },
-            "generated_fraction": round(float(far.mean()), 4),
+            "generated_fraction": round(float((far & ~fitted).mean()), 4),
+            "fitted_fraction": round(float(fitted.mean()), 4),  # sommets mesuré-ajusté (primitives)
+            "primitives": prims,
             "checks": checks,
         },
     )
