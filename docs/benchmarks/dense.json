@@ -629,5 +629,69 @@
         "checks": []
       }
     ]
+  },
+  {
+    "date": "2026-11-30",
+    "commit": "4c17c24",
+    "gpu": {
+      "total_mb": 6144.0,
+      "used_at_start_mb": 1002.0
+    },
+    "method": "dense.run : images non distordues (pycolmap), recadrage par vue sur le masque objet, COLMAP 3.11.1 PatchMatch CUDA (photométrique puis géométrique), fusion limitée aux masques ; VRAM = pic nvidia-smi − occupation au lancement",
+    "params": {
+      "margin": 0.15,
+      "min_mask_px": 500,
+      "patch_match": {
+        "window_radius": 5,
+        "num_iterations": 5,
+        "filter_min_num_consistent": 2
+      },
+      "fusion": {
+        "min_num_pixels": 3,
+        "max_reproj_error": 2.0,
+        "max_depth_error": 0.01,
+        "max_normal_error": 10.0
+      }
+    },
+    "overrides": {
+      "settings": {
+        "num_samples": 15
+      }
+    },
+    "summary": {
+      "degraded": {
+        "settings": {
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_ok": 1,
+        "n": 1,
+        "peak_vram_mb_max": 1315,
+        "duration_s_max": 1301.29,
+        "duration_s_median": 1301.29,
+        "n_points_median": 85573.0
+      }
+    },
+    "series": [
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "profile": "degraded",
+        "peak_vram_mb": 1315,
+        "duration_s": 1301.29,
+        "units": "mm",
+        "n_points": 85573,
+        "n_views": 20,
+        "crop_fraction": 0.2924,
+        "n_views_median": 3.0,
+        "tri_angle_median_deg": 69.49,
+        "time_s": {
+          "undistort": 6.4,
+          "patch_match": 1264.1,
+          "fusion": 7.0
+        },
+        "checks": []
+      }
+    ]
   }
 ]

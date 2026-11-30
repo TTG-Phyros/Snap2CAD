@@ -118,11 +118,17 @@ Mesures du 2026-11-30, RTX 3060 Laptop 6 Go (environ 1 Go occupé au lancement),
 | `full` | Pony (texturé) | 2 895 Mo | 1 264 s | 537 314 | 541 171 (−0,7 %) |
 | `full` | Hammer `noir` | 2 510 Mo | 1 335 s | 86 505 | 95 180 (−9,1 %) |
 
-**Point ouvert : Hammer `noir` perd environ 9 % de points.** Cette perte n'est pas attribuée avec
-certitude à `num_samples`. Le `sparse` de Hammer a pu être recalculé depuis #52 (graine du tracker #113), et
-la mesure de contrôle (Hammer `degraded` avec `num_samples` = 15 dans le même état) a été interrompue. Si
-elle confirme la perte, il faudra garder 15 pour les objets peu texturés, ou choisir `num_samples` selon la
-densité du `sparse`.
+**Contrôle : la perte de Hammer `noir` vient bien de `num_samples`.** Hammer `degraded` relancé avec
+`num_samples` = 15, dans le même état que les profils révisés :
+
+| `num_samples` | Pic VRAM | Total | Points |
+|---:|---:|---:|---:|
+| 15 (contrôle) | 1 315 Mo | 1 301 s | 85 573 |
+| 10 (profil révisé) | 1 569 Mo | 964 s (−26 %) | 78 370 (−8,4 %) |
+
+Le contrôle redonne les points de #52 (85 565) : le `sparse` n'a pas changé. Sur un objet texturé, 10
+échantillons suffisent (−0,8 % de points). Sur un objet noir mat, où les points sont déjà 5 à 6 fois plus
+rares, ils en coûtent 8,4 %.
 
 Commande de contrôle :
 `uv run --project worker python -u -m tools.eval.dense Cole_Hardware_Hammer_Black__noir --profiles degraded --set num_samples=15`
