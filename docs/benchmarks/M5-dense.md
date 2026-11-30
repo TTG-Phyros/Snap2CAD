@@ -24,11 +24,10 @@ d'une fusion limitée aux masques objet. La VRAM correspond au pic d'occupation 
 
 | Profil | `max_image_size` | Vues sources | `num_samples` |
 |---|---:|---:|---:|
-| `full` (8 Go) | 3200 | 20 | 10 |
-| `degraded` (6 Go) | 2400 | 10 | 10 |
+| `full` (8 Go) | 3200 | 20 | 15 |
+| `degraded` (6 Go) | 2400 | 10 | 15 |
 
-`num_samples` est passé de 15 à 10 dans #122 (voir « Pire cas et réglages »). Les résultats ci-dessous ont
-été mesurés avec 15.
+`num_samples` = 10 a été essayé dans #122, puis écarté (voir « Pire cas et réglages »).
 
 ## Résultats
 
@@ -104,12 +103,12 @@ Mesures du 2026-11-30, RTX 3060 Laptop 6 Go (environ 1 Go occupé au lancement),
   reproductible.
 - **Temps :** la référence prend 1 264 s, contre 1 963 s dans #52. Le temps varie d'un jour à l'autre sur ce
   GPU portable, donc les temps ne se comparent qu'entre mesures d'une même série de calculs.
-- **Retenu : `num_samples` = 10 dans les deux profils,** le meilleur compromis (−28 % de temps pour −0,8 % de
-  points).
+- **`num_samples` = 10 :** le meilleur compromis sur Pony (−28 % de temps pour −0,8 % de points), essayé
+  ci-dessous sur un objet noir.
 - **Écartés :** `num_iterations` = 3 perd 8,5 % des points, et 5 vues sources en perdent 14 % (3 vues par
   point en médiane au lieu de 4).
 
-**Profils révisés** (`num_samples` = 10), sur les deux séries de #52 :
+**Profils avec `num_samples` = 10**, sur les deux séries de #52 :
 
 | Profil | Série | Pic VRAM | Total | Points | Points avec 15 (#52) |
 |---|---|---:|---:|---:|---:|
@@ -119,19 +118,24 @@ Mesures du 2026-11-30, RTX 3060 Laptop 6 Go (environ 1 Go occupé au lancement),
 | `full` | Hammer `noir` | 2 510 Mo | 1 335 s | 86 505 | 95 180 (−9,1 %) |
 
 **Contrôle : la perte de Hammer `noir` vient bien de `num_samples`.** Hammer `degraded` relancé avec
-`num_samples` = 15, dans le même état que les profils révisés :
+`num_samples` = 15, dans le même état que l'essai à 10 :
 
 | `num_samples` | Pic VRAM | Total | Points |
 |---:|---:|---:|---:|
 | 15 (contrôle) | 1 315 Mo | 1 301 s | 85 573 |
-| 10 (profil révisé) | 1 569 Mo | 964 s (−26 %) | 78 370 (−8,4 %) |
+| 10 | 1 569 Mo | 964 s (−26 %) | 78 370 (−8,4 %) |
 
 Le contrôle redonne les points de #52 (85 565) : le `sparse` n'a pas changé. Sur un objet texturé, 10
 échantillons suffisent (−0,8 % de points). Sur un objet noir mat, où les points sont déjà 5 à 6 fois plus
 rares, ils en coûtent 8,4 %.
 
+**Décision : `num_samples` reste à 15 dans les deux profils.** Les objets noirs sont le cas difficile
+(risque R1), et le gain d'environ 6 min par série ne compense pas la perte de points. Les profils sont donc
+ceux de #52, et seul le pire cas plein cadre a été ajouté.
+
 Commande de contrôle :
 `uv run --project worker python -u -m tools.eval.dense Cole_Hardware_Hammer_Black__noir --profiles degraded --set num_samples=15`
 
-**Temps par série retenu :** 15 à 16 min en `degraded` et 21 à 22 min en `full` (recadrage sur l'objet), et
-jusqu'à 27 min en `degraded` et 58 min en `full` pour un objet plein cadre (mesuré avec `num_samples` = 15).
+**Temps par série (`num_samples` = 15) :** 21 à 22 min en `degraded` (Pony et Hammer, mesures de ce jour)
+et 27 à 29 min en `full` (mesures de #52), avec un recadrage sur l'objet. Pour un objet plein cadre, compter
+jusqu'à 27 min en `degraded` et 58 min en `full`.

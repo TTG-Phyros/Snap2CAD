@@ -50,8 +50,8 @@ PARAMS: dict[str, Any] = {
 }
 # Réglages par profil mémoire (plan §3.3), mesurés dans docs/benchmarks/M5-dense.md.
 PROFILES: dict[str, dict[str, Any]] = {
-    "full": {"max_image_size": 3200, "num_src_images": 20, "num_samples": 10},
-    "degraded": {"max_image_size": 2400, "num_src_images": 10, "num_samples": 10},
+    "full": {"max_image_size": 3200, "num_src_images": 20, "num_samples": 15},
+    "degraded": {"max_image_size": 2400, "num_src_images": 10, "num_samples": 15},
 }
 
 
