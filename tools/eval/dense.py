@@ -1,6 +1,9 @@
 """Jalon M5, étape `dense` : VRAM et temps de PatchMatch en profils `full` et `degraded` sur le synthétique.
 
-Usage : uv run --project worker python -u -m tools.eval.dense [série ...] [--profiles full degraded] [--no-save]
+Usage : uv run --project worker python -u -m tools.eval.dense [série ...] [--profiles full degraded]
+        [--margin 10] [--set num_samples=10 num_iterations=3 ...] [--no-save]
+`--margin 10` : recadrage = image entière (pire cas : objet plein cadre, plafond `max_image_size` atteint).
+`--set` : réglages du profil (max_image_size, num_src_images, num_samples) ou de PatchMatch (num_iterations, …).
 Projets `datasets/_eval/synth_*.s2c` (sorties `ba`, `segment` et `scale` déjà calculées). Le profil est forcé :
 sur une carte de 6 Go, `full` mesure ce que demanderait une carte de 8 Go (échec si cela ne tient pas).
 VRAM : pic d'occupation de la carte (nvidia-smi) pendant COLMAP, moins l'occupation au lancement.
@@ -33,8 +36,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("series", nargs="*")
     ap.add_argument("--profiles", nargs="+", default=["degraded", "full"])
+    ap.add_argument("--margin", type=float, help="marge du recadrage (× côté du masque ; 10 : image entière)")
+    ap.add_argument("--set", nargs="*", default=[], metavar="CLÉ=VALEUR")
     ap.add_argument("--no-save", action="store_true")
     a = ap.parse_args()
+    sets = {k: float(v) if "." in v else int(v) for k, v in (x.split("=", 1) for x in a.set)}
+    pm = {k: v for k, v in sets.items() if k in dense.PARAMS["patch_match"]}
+    overrides = {
+        **({"margin": a.margin} if a.margin is not None else {}),
+        **({"patch_match": {**dense.PARAMS["patch_match"], **pm}} if pm else {}),
+        **({"settings": st} if (st := {k: v for k, v in sets.items() if k not in pm}) else {}),
+    }
     os.environ.setdefault("SNAP2CAD_MODELS", str(ROOT / "models"))
     series = a.series or SERIES
     mem = device.nvidia_memory_mb()
@@ -44,7 +56,7 @@ def main() -> None:
             k += 1
             row = {"series": s, "profile": prof}
             try:
-                r = dense.run(Project(EVAL / f"synth_{s}.s2c"), {"profile": prof})
+                r = dense.run(Project(EVAL / f"synth_{s}.s2c"), {"profile": prof, **overrides})
                 row |= {"peak_vram_mb": r["peak_vram_mb"], "duration_s": r["duration_s"], **r["result"]}
             except RuntimeError as e:
                 row["error"] = str(e).splitlines()[0]
@@ -63,7 +75,7 @@ def main() -> None:
     for prof in a.profiles:
         ok = [r for r in rows if r["profile"] == prof and "error" not in r]
         summary[prof] = {
-            "settings": dense.PROFILES[prof],
+            "settings": {**dense.PROFILES[prof], **overrides.get("settings", {})},
             "n_ok": len(ok),
             "n": sum(r["profile"] == prof for r in rows),
             **{
@@ -87,6 +99,7 @@ def main() -> None:
         f"{dense.colmap_version(dense.colmap_bin())} PatchMatch CUDA (photométrique puis géométrique), fusion limitée "
         "aux masques ; VRAM = pic nvidia-smi − occupation au lancement",
         "params": dense.PARAMS,
+        "overrides": overrides,
         "summary": summary,
         "series": rows,
     }
