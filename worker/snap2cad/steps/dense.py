@@ -50,8 +50,8 @@ PARAMS: dict[str, Any] = {
 }
 # Réglages par profil mémoire (plan §3.3), mesurés dans docs/benchmarks/M5-dense.md.
 PROFILES: dict[str, dict[str, Any]] = {
-    "full": {"max_image_size": 3200, "num_src_images": 20, "num_samples": 15},
-    "degraded": {"max_image_size": 2400, "num_src_images": 10, "num_samples": 15},
+    "full": {"max_image_size": 3200, "num_src_images": 20, "num_samples": 10},
+    "degraded": {"max_image_size": 2400, "num_src_images": 10, "num_samples": 10},
 }
 
 
@@ -218,7 +218,8 @@ def finalize(d: Path, rec: pycolmap.Reconstruction, scale_json: Path) -> tuple[n
 
 
 def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any]:
-    """`params` : surcharge de PARAMS, et `profile` ("full" | "degraded", par défaut selon la carte)."""
+    """`params` : surcharge de PARAMS, `profile` ("full" | "degraded", par défaut selon la carte) et
+    `settings` (surcharge partielle des réglages du profil)."""
     root = project.root
     mem = device.nvidia_memory_mb()
     if mem is None:
@@ -227,7 +228,7 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
     p = {**PARAMS, "profile": device.profile_for(mem[0] / 1024, "cuda"), **(params or {})}
     if p["profile"] not in PROFILES:
         raise RuntimeError(f"GPU non pris en charge pour la reconstruction dense ({mem[0]:.0f} Mo)")
-    p["settings"] = PROFILES[p["profile"]]
+    p["settings"] = {**PROFILES[p["profile"]], **p.get("settings", {})}  # surcharge partielle (mesures)
     exe = colmap_bin()
     versions = {
         "snap2cad": version("snap2cad"),

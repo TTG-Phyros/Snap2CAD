@@ -24,8 +24,11 @@ d'une fusion limitée aux masques objet. La VRAM correspond au pic d'occupation 
 
 | Profil | `max_image_size` | Vues sources | `num_samples` |
 |---|---:|---:|---:|
-| `full` (8 Go) | 3200 | 20 | 15 |
-| `degraded` (6 Go) | 2400 | 10 | 15 |
+| `full` (8 Go) | 3200 | 20 | 10 |
+| `degraded` (6 Go) | 2400 | 10 | 10 |
+
+`num_samples` est passé de 15 à 10 dans #122 (voir « Pire cas et réglages »). Les résultats ci-dessous ont
+été mesurés avec 15.
 
 ## Résultats
 
@@ -57,17 +60,72 @@ La non-distorsion prend 4 à 5 s et la fusion 7 à 9 s. Presque tout le temps va
 
 ## Limites et suites
 
-- **Pire cas non mesuré :** quand l'objet remplit l'image, le recadrage atteint le cadre entier et le plafond
-  `max_image_size` devient la limite. Ici, le plus grand côté de recadrage est de 3002 px, et le plus grand
-  recadrage fait 5,2 Mpx (Hammer), contre 7,7 Mpx pour un cadre de 3200 × 2400. La VRAM à 3200 px
-  sur 20 vues sources reste à mesurer, et les profils pourraient alors être révisés, par exemple pour lever
-  le plafond de 2400 px en `degraded`.
-- **Temps :** 30 min par série sur une RTX 3060 Laptop, c'est long pour l'usage visé. Les leviers à mesurer
-  sont `num_iterations`, `num_samples` et une passe géométrique seule sur les vues incertaines.
+- **Pire cas (objet plein cadre) et leviers de temps :** mesurés dans #122, voir « Pire cas et réglages ».
 - **`confidence` est provisoire :** il vaut `min(n_views / 3, 1) × min(tri_angle_deg / 15°, 1)`, c'est-à-dire le
   critère de couverture du plan §4.4. Il sera remplacé par le σ_mvs étalonné de l'étape `uncertainty`
   (plan §4.5), qui part de `n_views` et `tri_angle_deg`.
-- **Profil `full` mesuré sur une carte de 6 Go,** et non sur la RTX 4060 de 8 Go. Le pic (2,9 Go) laisse une
-  large marge sous le budget de 8 Go.
+- **Profil `full` mesuré sur une carte de 6 Go,** et non sur la RTX 4060 de 8 Go. Le pic en plein cadre
+  (3,7 Go) laisse une large marge sous le budget de 8 Go.
 - **Hors périmètre :** la précision et la complétude du nuage (DTU, MobileBrick, synthétique) relèvent de #56
   et #57. OpenMVS pour Mac reste à brancher avec le portage Mac.
+
+## Pire cas et réglages (#122)
+
+Mesures du 2026-11-30, RTX 3060 Laptop 6 Go (environ 1 Go occupé au lancement), série Pony
+`base` sauf mention contraire. Commande : `tools.eval.dense` avec `--margin` et `--set` (entrées de
+`dense.json` qui portent un champ `overrides`).
+
+**Objet plein cadre.** Avec `--margin 10`, le recadrage couvre l'image entière (4032 × 3024 px), et le plafond
+`max_image_size` s'applique. C'est le cas d'un objet qui remplit la photo.
+
+| Profil | Image traitée | Pic VRAM | Total | Points | Vues/point (méd.) |
+|---|---|---:|---:|---:|---:|
+| `degraded` | 2400 × 1800 | 1 684 Mo | 1 626 s | 211 401 | 4 |
+| `full` | 3200 × 2400 | 3 748 Mo | 3 453 s | 372 482 | 4 |
+
+- **Les deux profils tiennent dans leur budget :** 1,7 Go pour 6 Go en `degraded`, et 3,7 Go pour 8 Go en
+  `full`. Ce pic tient même sur cette carte de 6 Go (budget d'environ 4,8 Go).
+- **Le coût est le temps, pas la VRAM :** 58 min en `full`, contre 21 min avec un recadrage sur l'objet.
+- **Plafond de 2400 px en `degraded` : non levé.** Il tiendrait en VRAM, car le pic du profil `full` (3200 px,
+  20 vues sources) majore celui de `degraded` à 3200 px. Mais il ne joue que pour les objets plein cadre, et
+  y doublerait à peu près le temps. Sur un portable de 6 Go, on garde le temps. À revoir si la précision
+  plein cadre (#56, #57) montre une perte due à la résolution.
+
+**Réglages de PatchMatch** (profil `degraded`, recadrage sur l'objet, un seul paramètre changé à la fois) :
+
+| Réglage | Pic VRAM | Total | Points | Vues/point (méd.) |
+|---|---:|---:|---:|---:|
+| référence (`num_iterations` 5, `num_samples` 15, 10 vues sources) | 1 630 Mo | 1 264 s | 474 514 | 4 |
+| `num_iterations` = 3 | 1 395 Mo | 801 s (−37 %) | 433 975 (−8,5 %) | 4 |
+| `num_samples` = 10 | 1 546 Mo | 908 s (−28 %) | 470 532 (−0,8 %) | 4 |
+| 5 vues sources | 1 306 Mo | 1 047 s (−17 %) | 407 179 (−14 %) | 3 |
+
+- **Points :** la référence redonne 474 514 points, contre 474 513 dans #52. Le nombre de points est donc
+  reproductible.
+- **Temps :** la référence prend 1 264 s, contre 1 963 s dans #52. Le temps varie d'un jour à l'autre sur ce
+  GPU portable, donc les temps ne se comparent qu'entre mesures d'une même série de calculs.
+- **Retenu : `num_samples` = 10 dans les deux profils,** le meilleur compromis (−28 % de temps pour −0,8 % de
+  points).
+- **Écartés :** `num_iterations` = 3 perd 8,5 % des points, et 5 vues sources en perdent 14 % (3 vues par
+  point en médiane au lieu de 4).
+
+**Profils révisés** (`num_samples` = 10), sur les deux séries de #52 :
+
+| Profil | Série | Pic VRAM | Total | Points | Points avec 15 (#52) |
+|---|---|---:|---:|---:|---:|
+| `degraded` | Pony (texturé) | 1 616 Mo | 906 s | 470 546 | 474 513 (−0,8 %) |
+| `degraded` | Hammer `noir` | 1 569 Mo | 964 s | 78 370 | 85 565 (−8,4 %) |
+| `full` | Pony (texturé) | 2 895 Mo | 1 264 s | 537 314 | 541 171 (−0,7 %) |
+| `full` | Hammer `noir` | 2 510 Mo | 1 335 s | 86 505 | 95 180 (−9,1 %) |
+
+**Point ouvert : Hammer `noir` perd environ 9 % de points.** Cette perte n'est pas attribuée avec
+certitude à `num_samples`. Le `sparse` de Hammer a pu être recalculé depuis #52 (graine du tracker #113), et
+la mesure de contrôle (Hammer `degraded` avec `num_samples` = 15 dans le même état) a été interrompue. Si
+elle confirme la perte, il faudra garder 15 pour les objets peu texturés, ou choisir `num_samples` selon la
+densité du `sparse`.
+
+Commande de contrôle :
+`uv run --project worker python -u -m tools.eval.dense Cole_Hardware_Hammer_Black__noir --profiles degraded --set num_samples=15`
+
+**Temps par série retenu :** 15 à 16 min en `degraded` et 21 à 22 min en `full` (recadrage sur l'objet), et
+jusqu'à 27 min en `degraded` et 58 min en `full` pour un objet plein cadre (mesuré avec `num_samples` = 15).
