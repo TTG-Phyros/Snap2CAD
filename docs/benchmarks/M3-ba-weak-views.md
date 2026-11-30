@@ -8,7 +8,8 @@ désactivé (`prior_sigma` = 0), ce qui équivaut à `ba` de #97. Entrée « apr
 
 Le tracker n'est pas déterministe (tirage aléatoire des points de requête). Les suivis recalculés ici ne sont pas ceux
 de [M3-ba-synth](M3-ba-synth.md), d'où des chiffres « avant » un peu différents : `Caddy__incomplete` 29,2 mm
-(17,0 mm dans #97), `Caddy__noir` 12,5 mm (8,6 mm).
+(17,0 mm dans #97), `Caddy__noir` 12,5 mm (8,6 mm). Depuis #113, la graine du tirage est fixée
+(`track_seed`) : voir [Reproductibilité des suivis](#reproductibilité-des-suivis-113).
 
 ## Cause
 
@@ -140,3 +141,41 @@ La nouvelle clé ignore bien le cache : `poses_init` recharge VGGT. Il échoue e
 `torch.OutOfMemoryError` : 4,76 Gio sont autorisés par le plafond, avec ~0,8 Go occupé par le bureau. La comparaison
 directe des poses n'a donc pas pu être refaite. Rien n'a été ajouté à `poses.json`. Le problème est suivi par #117
 (N₆ à remesurer sous le plafond).
+
+## Reproductibilité des suivis (#113)
+
+Le tracker VGGSfM tire ses points de requête au hasard (`torch.randperm`, `_forward_on_query` de
+`vggt/dependency/track_predict.py`). `ba` fixe désormais la graine juste avant `predict_tracks`
+(`torch.manual_seed(track_seed)`, paramètre `track_seed` = 0 de `ba.PARAMS`, dans la clé du cache `ba_tracks.npz`),
+sans modifier `third_party/vggt`.
+
+**Critère.** Deux exécutions de `ba` sans cache (`ba_tracks.npz` et entrée `ba` de `project.json` supprimés) sur
+`Caddy__noir`, mêmes entrées : les deux `ba_report.json` ne diffèrent que par les deux durées (`tracks` 142,6 / 153,6 s,
+`ba` 22,7 / 23,9 s). Aucune autre source d'aléa n'apparaît (calcul CUDA du tracker, ajustement pycolmap).
+Test GPU : `test_ba_tracks_reproducible` (`worker/tests/test_tracks.py`), même graine → suivis identiques, autre graine →
+autres suivis.
+
+**Dispersion due au tirage.** Trois graines (0, 1, 2) sur les 4 séries de #100, mêmes poses VGGT (en cache, identiques à
+celles de #100) : `python -m tools.eval.poses synth:<série> ×4 --ba --resume --track-seed <g>`, trois dernières entrées
+de [`poses.json`](poses.json) (commit `503beef`), RTX 3060 Laptop (6 Go), 20 vues. Centres : erreur médiane en mm ;
+rotation : médiane / max en degrés ; « repli » : `pose_priors` déclenché.
+
+| Série | VGGT | #100 (tirage libre) | graine 0 | graine 1 | graine 2 | Écart max − min des centres |
+|---|---:|---:|---:|---:|---:|---:|
+| `Ecoforms__noir` | 7,87 | 5,40 | 5,20 · 1,07 / 1,2° · repli | 5,35 · 1,02 / 1,3° · repli | 4,92 · 0,79 / 1,4° · repli | 0,43 |
+| `Shurtape__noir` | 7,91 | 3,26 | 4,82 · 0,94 / 11,3° · repli | 4,76 · 0,94 / 7,7° · repli | 4,32 · 1,14 / 4,0° · repli | 0,50 |
+| `Caddy__incomplete` | 5,31 | 2,80 | 2,32 · 0,37 / 1,3° | 1,79 · 0,45 / 1,0° · repli | 2,29 · 0,73 / 1,5° · repli | 0,53 |
+| `Caddy__noir` | 4,62 | 5,42 | 5,82 · 1,18 / 2,5° | 6,76 · 1,15 / 2,0° · repli | 7,28 · 1,93 / 3,1° | 1,46 |
+
+Contrôles signalés : `weak_views` sur `Ecoforms__noir` et `Shurtape__noir` à chaque graine (et `Caddy__incomplete`
+graine 0) ; `pose_drift` sur `Shurtape__noir` graines 0 et 1 ; `focal_mismatch` sur `Shurtape__noir` à chaque graine.
+
+**Lecture.**
+- Le tirage déplace l'erreur des centres de 0,4 à 0,5 mm sur trois séries, de 1,5 mm sur `Caddy__noir`, et la rotation
+  médiane jusqu'à 0,8°. C'est bien moins que l'écart 17,0 / 29,2 mm de #97 et #100, mesuré sans repli : le repli de
+  #100 rend `ba` peu sensible au tirage quand il se déclenche.
+- Le tirage décide en revanche du **déclenchement du repli** près des seuils : 2 graines sur 3 pour `Caddy__incomplete`,
+  1 sur 3 pour `Caddy__noir`. Une comparaison entre deux versions de `ba` doit donc se faire à graine égale, ou sur
+  plusieurs graines.
+- `Caddy__noir` reste moins bon après `ba` que VGGT seul (5,8 à 7,3 mm contre 4,6 mm) pour les trois graines, et au-delà
+  du critère de #100 (< 5 mm), sans être signalé pour les graines 0 et 2. Hors périmètre de #113 : suivi dans #128.
