@@ -34,6 +34,7 @@ COLMAP 3.11.1 CUDA, extrait dans `<magasin>/colmap/` (ou chemin de `colmap.exe` 
 gh release download 3.11.1 --repo colmap/colmap --pattern colmap-x64-windows-cuda.zip
 unzip colmap-x64-windows-cuda.zip -d "$SNAP2CAD_MODELS/colmap"   # → colmap/bin/colmap.exe
 uv run --project worker python -u -m tools.eval.dense   # VRAM/temps en profils full et degraded (docs/benchmarks/dense.json)
+uv run --project worker python -u -m tools.eval.mesh    # maillage : temps, taille, écart au nuage (docs/benchmarks/mesh.json)
 ```
 
 Au premier chargement, VGGT est converti en bf16 dans `<magasin>/vggt-1b-bf16/` (≈ 2,5 Go, une seule fois).
