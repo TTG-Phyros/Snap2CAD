@@ -55,3 +55,27 @@ def test_predict_tracks_without_network(monkeypatch):
     tracks_xy, vis = out[0], out[1]
     assert tracks_xy.shape[0] == len(files) and tracks_xy.shape[-1] == 2
     assert np.isfinite(tracks_xy).all() and (vis > 0.5).mean() > 0.2
+
+
+CADDY = Path(__file__).resolve().parents[2] / "datasets/_eval/synth_Markings_Desk_Caddy__noir.s2c"
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not (CADDY / "vggt/predictions.npz").is_file(), reason="projet d'évaluation absent")
+def test_ba_tracks_reproducible():
+    """Même graine : suivis identiques (#113) ; autre graine : autres points de requête."""
+    from snap2cad import device
+    from snap2cad.steps import ba
+
+    with np.load(CADDY / "vggt/predictions.npz") as d:
+        pred = {k: d[k][:4] for k in ("names", "extrinsic", "intrinsic", "affine", "depth", "depth_conf")}
+    names = [str(n) for n in pred["names"]]
+    tp = {**{k: ba.PARAMS[k] for k in ba.TRACK_PARAMS}, "max_query_pts": 256, "query_frame_num": 2}
+    info = device.detect()
+    run = lambda seed: ba.predict(
+        CADDY, names, pred, pred["depth"].shape[1], {**tp, "track_seed": seed}, info
+    )
+    a, b, c = run(0), run(0), run(1)
+    for x, y in zip(a[:4], b[:4], strict=True):  # xy, vis, xyz, rgb
+        np.testing.assert_array_equal(x, y)
+    assert a[0].shape != c[0].shape or not np.array_equal(a[0], c[0])
