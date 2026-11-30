@@ -6,6 +6,9 @@
    les arêtes non-manifold. Les zones sans données restent des trous. Fermeture optionnelle (`closed`) : les
    trous d'au plus `max_hole_edges` arêtes sont bouchés en éventail ; les plus grands (dessous de l'objet
    posé sur la table) restent ouverts, avec un avertissement : c'est le rôle de `complete` et des primitives.
+   Avant le bouchage, l'orientation est corrigée : Poisson laisse quelques régions retournées. Les faces sont
+   rendues cohérentes entre voisines, puis chaque composante est tournée vers l'extérieur d'après les
+   normales du nuage (vote par face).
 3. Attributs par sommet (plan §5.2) repris du point du nuage le plus proche : couleur, `source`, `confidence`,
    `n_views`, `tri_angle_deg`. Un sommet à plus de `max_dist_spacing` × l'espacement médian du nuage n'est
    pas mesuré (bouchage de trou par Poisson) : `source` = 1 (généré), `confidence` = 0.
@@ -20,6 +23,8 @@ from typing import Any
 import numpy as np
 import open3d as o3d
 import trimesh
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 from snap2cad.project import Project, source_hash
 from snap2cad.project.ply import read_ply, write_ply
@@ -56,14 +61,15 @@ def fill_holes(v: np.ndarray, f: np.ndarray, max_edges: int) -> tuple[np.ndarray
     for i, (a, b) in enumerate(bord):
         adj.setdefault(a, []).append(i)
         adj.setdefault(b, []).append(i)
-    # Boucles parcourues sans tenir compte du sens : Poisson laisse des voisins d'orientation inversée.
+    # Boucles parcourues sans exiger le sens (faces non orientables, rares) ; sinon dans le sens des faces.
     used = [False] * len(bord)
     loops: list[list[int]] = []
     for start in list(adj):
         verts, pos = [start], {start: 0}
         edges: list[int] = []
         while adj.get(verts[-1]):
-            i = adj[verts[-1]].pop()
+            out = adj[verts[-1]]  # de préférence l'arête qui part du sommet : boucle dans le sens des faces
+            i = out.pop(next((j for j, i in enumerate(out) if bord[i][0] == verts[-1] and not used[i]), -1))
             if used[i]:
                 continue
             used[i] = True
@@ -87,6 +93,49 @@ def fill_holes(v: np.ndarray, f: np.ndarray, max_edges: int) -> tuple[np.ndarray
     return np.r_[v, centers], np.r_[f, np.array(fan)].astype(np.int32)
 
 
+def orient(f: np.ndarray, v: np.ndarray, ref: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Faces `f` réorientées : cohérentes entre voisines (parcours en largeur du graphe des faces), puis chaque
+    composante tournée vers `ref`, normales de référence par sommet (celles du nuage). Retourne aussi le masque
+    des faces à garder : une région non orientable (cycle impair, que Poisson produit parfois) laisse des
+    arêtes en conflit, dont les deux faces sont à retirer."""
+    m = len(f)
+    e = f[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2).astype(np.int64)
+    s = np.sort(e, 1)
+    o = np.argsort(s[:, 0] * len(v) + s[:, 1], kind="stable")
+    k = (s[:, 0] * len(v) + s[:, 1])[o]
+    a, b = o[:-1][k[1:] == k[:-1]], o[1:][k[1:] == k[:-1]]  # demi-arêtes d'une même arête
+    fa, fb, opp = a // 3, b // 3, e[a, 0] == e[b, 0]  # même sens : orientations opposées
+    n_comp, lab = connected_components(coo_matrix((np.ones(len(fa)), (fa, fb)), shape=(m, m)), directed=False)
+    # Racine virtuelle m reliée à une face par composante : un seul parcours pour tout le mesh.
+    first = np.unique(lab, return_index=True)[1]
+    u = np.r_[fa, np.full(n_comp, m)]
+    w = np.r_[fb, first]
+    par = np.r_[opp, np.zeros(n_comp, bool)]
+    order, pred = breadth_first_order(
+        coo_matrix((np.ones(len(u)), (u, w)), shape=(m + 1, m + 1)), m, directed=False
+    )
+    # Parité de l'arête (parent, face), retrouvée par clé triée dans les deux sens.
+    keys = np.r_[u * (m + 1) + w, w * (m + 1) + u]
+    srt = np.argsort(keys)
+    node = order[1:]
+    q = pred[node].astype(np.int64) * (m + 1) + node  # pred en int32 : débordement au-delà de 46 k faces
+    hit = srt[np.searchsorted(keys, q, sorter=srt)]
+    assert (keys[hit] == q).all()
+    acc = np.zeros(m + 1, bool)
+    acc[node] = np.r_[par, par][hit]
+    anc = np.full(m + 1, -1)
+    anc[node] = pred[node]
+    while (has := anc >= 0).any():  # sauts de pointeurs : parité cumulée jusqu'à la racine
+        acc[has] ^= acc[anc[has]]
+        anc[has] = anc[anc[has]]
+    g = np.where(acc[:m, None], f[:, ::-1], f)
+    nrm = np.cross(v[g[:, 1]] - v[g[:, 0]], v[g[:, 2]] - v[g[:, 0]])
+    vote = np.bincount(lab, np.sign(np.sum(nrm * ref[g].sum(1), 1)), n_comp)
+    keep = np.ones(m, bool)
+    keep[np.r_[fa, fb][np.tile(opp ^ acc[fa] ^ acc[fb], 2)]] = False
+    return np.where((vote < 0)[lab, None], g[:, ::-1], g).astype(np.int32), keep
+
+
 def mesh_cloud(xyz: np.ndarray, normals: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
     """Poisson et nettoyage : (sommets (N, 3), triangles (M, 3))."""
     pcd = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(xyz))
@@ -99,6 +148,11 @@ def mesh_cloud(xyz: np.ndarray, normals: np.ndarray, p: dict[str, Any]) -> tuple
         m.remove_triangles_by_mask(n_tri[cl] < p["min_component"] * n_tri.max())
     # Le Poisson d'Open3D laisse quelques arêtes à plus de 2 triangles (≈ 200 sur 1 M) : inexportables.
     m.remove_non_manifold_edges()
+    # Orientation avant le bouchage : un éventail suit le sens de ses voisines, qui doit déjà être cohérent.
+    v = np.asarray(m.vertices)
+    f, keep = orient(np.asarray(m.triangles, np.int32), v, normals[nearest(xyz, v)[0][:, 0]])
+    m.triangles = o3d.utility.Vector3iVector(f)
+    m.remove_triangles_by_mask(~keep)
     m.remove_unreferenced_vertices()
     v, f = np.asarray(m.vertices), np.asarray(m.triangles, np.int32)
     return fill_holes(v, f, p["max_hole_edges"]) if p["closed"] else (v, f)
@@ -156,7 +210,6 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
             "n_vertices": len(verts),
             "n_triangles": len(tris),
             "watertight": watertight,
-            # Poisson laisse quelques régions d'orientation inversée (une dizaine d'arêtes sur 1 M) : voir #124.
             "winding_consistent": bool(tm.is_winding_consistent),
             "cloud_spacing": round(spacing, 4),
             # Écart sommets → nuage, en unités du nuage (mm après `scale`).

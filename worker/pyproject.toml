@@ -18,6 +18,7 @@ dependencies = [
     "opencv-python>=4.10",
     "timm>=1.0.31",
     "open3d==0.19.*",
+    "scipy>=1.17",
 ]
 
 [dependency-groups]

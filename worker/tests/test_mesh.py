@@ -100,3 +100,39 @@ def test_fill_holes_pinched_vertex():
     v2, f2 = mesh.fill_holes(np.asarray(tm.vertices), np.delete(f, [i, j], 0), 100)
     assert len(v2) == len(tm.vertices) + 2
     assert trimesh.Trimesh(v2, f2, process=False).is_watertight
+
+
+def test_orient_flipped_faces_and_component():
+    """Faces retournées au hasard sur une sphère, plus une seconde sphère entièrement retournée."""
+    a = trimesh.creation.icosphere(2)
+    b = trimesh.creation.icosphere(2).apply_translation([5, 0, 0])
+    v = np.r_[a.vertices, b.vertices]
+    f = np.r_[a.faces, b.faces[:, ::-1] + len(a.vertices)]
+    flip = np.random.default_rng(0).random(len(f)) < 0.3
+    f[flip] = f[flip][:, ::-1]
+    ref = v - np.where(v[:, :1] > 2.5, [5, 0, 0], 0)  # normales sortantes de chaque sphère
+    g, keep = mesh.orient(f, v, ref)
+    assert keep.all()
+    tm = trimesh.Trimesh(v, g, process=False)
+    assert tm.is_winding_consistent
+    np.testing.assert_allclose([s.volume for s in tm.split()], 2 * [a.volume])  # deux volumes positifs
+
+
+def test_orient_moebius_drops_conflict():
+    """Ruban de Möbius : non orientable, les faces de l'arête en conflit sont retirées, le reste est cohérent."""
+    n = 12
+    t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    w = np.r_[-1, 1][:, None]  # demi-largeur, avec un demi-tour sur le tour complet
+    pts = np.stack(
+        [(3 + w * np.cos(t / 2)) * np.cos(t), (3 + w * np.cos(t / 2)) * np.sin(t), w * np.sin(t / 2)], -1
+    )
+    v = pts.reshape(-1, 3)  # sommets i (bord -1) et n + i (bord +1)
+    f = []
+    for i in range(n):
+        j = (i + 1) % n
+        a, b = (n + j, j) if j == 0 else (j, n + j)  # recollement retourné à la fermeture
+        f += [[i, a, n + i], [n + i, a, b]]
+    f = np.array(f)
+    g, keep = mesh.orient(f, v, np.zeros_like(v))
+    assert 0 < (~keep).sum() <= 2
+    assert trimesh.Trimesh(v, g[keep], process=False).is_winding_consistent
