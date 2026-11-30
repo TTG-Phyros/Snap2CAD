@@ -1,0 +1,101 @@
+[
+  {
+    "date": "2026-11-30",
+    "commit": "3d6b7a1",
+    "method": "mesh.run sur dense/fused.ply : Poisson criblé Open3D, élagage par densité, petites composantes et arêtes non-manifold retirées, fermeture : trous ≤ max_hole_edges bouchés en éventail, attributs du point le plus proche ; écart = distance sommet → nuage",
+    "params": {
+      "depth": 10,
+      "closed": false,
+      "max_hole_edges": 100,
+      "density_quantile": 0.02,
+      "min_component": 0.02,
+      "max_dist_spacing": 3.0
+    },
+    "series": [
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "closed": false,
+        "n_points": 474484,
+        "duration_s": 10.92,
+        "units": "mm",
+        "n_vertices": 476237,
+        "n_triangles": 950478,
+        "watertight": false,
+        "winding_consistent": false,
+        "cloud_spacing": 0.1147,
+        "dist_to_cloud": {
+          "p50": 0.1032,
+          "p90": 0.3729
+        },
+        "generated_fraction": 0.1104,
+        "checks": []
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "closed": false,
+        "n_points": 95180,
+        "duration_s": 3.77,
+        "units": "mm",
+        "n_vertices": 140061,
+        "n_triangles": 279552,
+        "watertight": false,
+        "winding_consistent": false,
+        "cloud_spacing": 0.1541,
+        "dist_to_cloud": {
+          "p50": 0.2359,
+          "p90": 1.727
+        },
+        "generated_fraction": 0.3135,
+        "checks": []
+      },
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "closed": true,
+        "n_points": 474484,
+        "duration_s": 11.55,
+        "units": "mm",
+        "n_vertices": 476253,
+        "n_triangles": 950572,
+        "watertight": false,
+        "winding_consistent": false,
+        "cloud_spacing": 0.1147,
+        "dist_to_cloud": {
+          "p50": 0.1032,
+          "p90": 0.3729
+        },
+        "generated_fraction": 0.1104,
+        "checks": [
+          {
+            "level": "warning",
+            "code": "mesh_open",
+            "message": "Mesh non fermé : des trous trop grands pour être bouchés restent (zones non vues)."
+          }
+        ]
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "closed": true,
+        "n_points": 95180,
+        "duration_s": 3.88,
+        "units": "mm",
+        "n_vertices": 140087,
+        "n_triangles": 279739,
+        "watertight": false,
+        "winding_consistent": false,
+        "cloud_spacing": 0.1541,
+        "dist_to_cloud": {
+          "p50": 0.2358,
+          "p90": 1.7276
+        },
+        "generated_fraction": 0.3135,
+        "checks": [
+          {
+            "level": "warning",
+            "code": "mesh_open",
+            "message": "Mesh non fermé : des trous trop grands pour être bouchés restent (zones non vues)."
+          }
+        ]
+      }
+    ]
+  }
+]
