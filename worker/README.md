@@ -36,6 +36,7 @@ unzip colmap-x64-windows-cuda.zip -d "$SNAP2CAD_MODELS/colmap"   # → colmap/bi
 uv run --project worker python -u -m tools.eval.dense   # VRAM/temps en profils full et degraded (docs/benchmarks/dense.json)
 uv run --project worker python -u -m tools.eval.mesh    # maillage : temps, taille, écart au nuage (docs/benchmarks/mesh.json)
 uv run --project worker python -u -m tools.eval.export  # exports : temps, tailles, relecture, écart du STEP (docs/benchmarks/export.json)
+uv run --project worker python -u -m tools.eval.primitives  # primitives sur le comblé : écart à la vérité terrain (docs/benchmarks/primitives.json)
 ```
 
 Au premier chargement, VGGT est converti en bf16 dans `<magasin>/vggt-1b-bf16/` (≈ 2,5 Go, une seule fois).

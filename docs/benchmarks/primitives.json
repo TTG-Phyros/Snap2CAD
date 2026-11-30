@@ -1,0 +1,866 @@
+[
+  {
+    "date": "2026-11-30",
+    "commit": "ecfd70a",
+    "method": "mesh sans primitives puis mesh.fit_primitives sur le même mesh ; vérité terrain recalée par Umeyama sur les centres des caméras puis ICP point-à-plan des sommets mesurés ; distance à la surface",
+    "params": {
+      "depth": 10,
+      "closed": false,
+      "max_hole_edges": 100,
+      "density_quantile": 0.02,
+      "min_component": 0.02,
+      "max_dist_spacing": 3.0,
+      "fit_primitives": false,
+      "min_region": 50,
+      "support_k": 8,
+      "max_primitives": 3,
+      "min_support": 30,
+      "min_coverage": 0.8,
+      "fit_tol_spacing": 2.0,
+      "max_offset_spacing": 15.0,
+      "max_radius_spacing": 2000.0,
+      "max_gap_spacing": 10.0,
+      "max_open_deg": 150.0,
+      "max_ring_points": 500
+    },
+    "series": [
+      {
+        "series": "Ecoforms_Plant_Container_Quadra_Turquoise_QP12__noir",
+        "n_vertices": 58080,
+        "cloud_spacing": 0.1882,
+        "fit_s": 0.89,
+        "generated_fraction": 0.5115,
+        "fitted_fraction": 0.0,
+        "fitted_of_generated": 0.0,
+        "measured_before_icp_mm": {
+          "n": 28374,
+          "p50": 3.832,
+          "p90": 6.057
+        },
+        "measured_mm": {
+          "n": 28374,
+          "p50": 2.197,
+          "p90": 5.042
+        },
+        "fitted_before_mm": {
+          "n": 0
+        },
+        "fitted_after_mm": {
+          "n": 0
+        },
+        "generated_left_mm": {
+          "n": 29706,
+          "p50": 2.965,
+          "p90": 12.997
+        },
+        "primitives": []
+      },
+      {
+        "series": "Shurtape_Gaffers_Tape_Silver_2_x_60_yd__noir",
+        "n_vertices": 74957,
+        "cloud_spacing": 0.0885,
+        "fit_s": 1.71,
+        "generated_fraction": 0.5026,
+        "fitted_fraction": 0.0,
+        "fitted_of_generated": 0.0,
+        "measured_before_icp_mm": {
+          "n": 37287,
+          "p50": 0.885,
+          "p90": 2.11
+        },
+        "measured_mm": {
+          "n": 37287,
+          "p50": 0.224,
+          "p90": 0.596
+        },
+        "fitted_before_mm": {
+          "n": 0
+        },
+        "fitted_after_mm": {
+          "n": 0
+        },
+        "generated_left_mm": {
+          "n": 37670,
+          "p50": 0.696,
+          "p90": 3.836
+        },
+        "primitives": []
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "n_vertices": 140061,
+        "cloud_spacing": 0.1541,
+        "fit_s": 3.98,
+        "generated_fraction": 0.3135,
+        "fitted_fraction": 0.0035,
+        "fitted_of_generated": 0.011,
+        "measured_before_icp_mm": {
+          "n": 96155,
+          "p50": 0.804,
+          "p90": 1.684
+        },
+        "measured_mm": {
+          "n": 96155,
+          "p50": 0.337,
+          "p90": 1.075
+        },
+        "fitted_before_mm": {
+          "n": 484,
+          "p50": 0.23,
+          "p90": 0.877
+        },
+        "fitted_after_mm": {
+          "n": 484,
+          "p50": 0.093,
+          "p90": 1.211
+        },
+        "generated_left_mm": {
+          "n": 43422,
+          "p50": 0.649,
+          "p90": 5.591
+        },
+        "primitives": [
+          {
+            "kind": "plane",
+            "sigma": 0.1323,
+            "n_support": 208,
+            "n_vertices": 38
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1706,
+            "n_support": 166,
+            "n_vertices": 48
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1099,
+            "n_support": 298,
+            "n_vertices": 306
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1363,
+            "n_support": 69,
+            "n_vertices": 52
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0755,
+            "n_support": 65,
+            "n_vertices": 18
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1389,
+            "n_support": 57,
+            "n_vertices": 22
+          }
+        ]
+      },
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "n_vertices": 476237,
+        "cloud_spacing": 0.1147,
+        "fit_s": 15.67,
+        "generated_fraction": 0.1104,
+        "fitted_fraction": 0.0051,
+        "fitted_of_generated": 0.0464,
+        "measured_before_icp_mm": {
+          "n": 423670,
+          "p50": 0.268,
+          "p90": 0.596
+        },
+        "measured_mm": {
+          "n": 423670,
+          "p50": 0.134,
+          "p90": 0.461
+        },
+        "fitted_before_mm": {
+          "n": 2439,
+          "p50": 0.125,
+          "p90": 0.315
+        },
+        "fitted_after_mm": {
+          "n": 2439,
+          "p50": 0.125,
+          "p90": 0.229
+        },
+        "generated_left_mm": {
+          "n": 50128,
+          "p50": 0.339,
+          "p90": 1.213
+        },
+        "primitives": [
+          {
+            "kind": "plane",
+            "sigma": 0.0859,
+            "n_support": 56,
+            "n_vertices": 55
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0948,
+            "n_support": 127,
+            "n_vertices": 103
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1192,
+            "n_support": 82,
+            "n_vertices": 86
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.051,
+            "n_support": 63,
+            "n_vertices": 73
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0934,
+            "n_support": 223,
+            "n_vertices": 276
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1167,
+            "n_support": 63,
+            "n_vertices": 1
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0688,
+            "n_support": 480,
+            "n_vertices": 571
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0702,
+            "n_support": 94,
+            "n_vertices": 74
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0899,
+            "n_support": 69,
+            "n_vertices": 56
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0516,
+            "n_support": 176,
+            "n_vertices": 139
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0474,
+            "n_support": 117,
+            "n_vertices": 81
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1073,
+            "n_support": 85,
+            "n_vertices": 60
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0465,
+            "n_support": 39,
+            "n_vertices": 7
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1,
+            "n_support": 107,
+            "n_vertices": 70
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0957,
+            "n_support": 41,
+            "n_vertices": 4
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0793,
+            "n_support": 68,
+            "n_vertices": 54
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0622,
+            "n_support": 101,
+            "n_vertices": 77
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0795,
+            "n_support": 142,
+            "n_vertices": 163
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0759,
+            "n_support": 131,
+            "n_vertices": 57
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0718,
+            "n_support": 65,
+            "n_vertices": 6
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1195,
+            "n_support": 64,
+            "n_vertices": 35
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0896,
+            "n_support": 79,
+            "n_vertices": 72
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0286,
+            "n_support": 75,
+            "n_vertices": 53
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1148,
+            "n_support": 177,
+            "n_vertices": 189
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0792,
+            "n_support": 37,
+            "n_vertices": 5
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1049,
+            "n_support": 106,
+            "n_vertices": 72
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-11-30",
+    "commit": "ecfd70a",
+    "method": "mesh sans primitives puis mesh.fit_primitives sur le même mesh ; vérité terrain recalée par Umeyama sur les centres des caméras puis ICP point-à-plan des sommets mesurés ; distance à la surface",
+    "params": {
+      "depth": 10,
+      "closed": false,
+      "max_hole_edges": 100,
+      "density_quantile": 0.02,
+      "min_component": 0.02,
+      "max_dist_spacing": 3.0,
+      "fit_primitives": false,
+      "min_region": 50,
+      "support_k": 8,
+      "max_primitives": 10,
+      "min_support": 30,
+      "min_coverage": 0.8,
+      "fit_tol_spacing": 2.0,
+      "max_offset_spacing": 15.0,
+      "max_radius_spacing": 2000.0,
+      "max_gap_spacing": 10.0,
+      "max_open_deg": 150.0,
+      "max_ring_points": 500
+    },
+    "series": [
+      {
+        "series": "Ecoforms_Plant_Container_Quadra_Turquoise_QP12__noir",
+        "n_vertices": 58080,
+        "cloud_spacing": 0.1882,
+        "fit_s": 2.07,
+        "generated_fraction": 0.5115,
+        "fitted_fraction": 0.0559,
+        "fitted_of_generated": 0.1092,
+        "measured_before_icp_mm": {
+          "n": 28374,
+          "p50": 3.832,
+          "p90": 6.057
+        },
+        "measured_mm": {
+          "n": 28374,
+          "p50": 2.471,
+          "p90": 5.133
+        },
+        "fitted_before_mm": {
+          "n": 3244,
+          "p50": 4.905,
+          "p90": 8.011
+        },
+        "fitted_after_mm": {
+          "n": 3244,
+          "p50": 4.804,
+          "p90": 7.499
+        },
+        "generated_left_mm": {
+          "n": 26462,
+          "p50": 2.893,
+          "p90": 14.34
+        },
+        "primitives": [
+          {
+            "kind": "plane",
+            "sigma": 0.2007,
+            "n_support": 2169,
+            "n_vertices": 598
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1879,
+            "n_support": 883,
+            "n_vertices": 1695
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.2034,
+            "n_support": 316,
+            "n_vertices": 579
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1798,
+            "n_support": 283,
+            "n_vertices": 342
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1445,
+            "n_support": 86,
+            "n_vertices": 17
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1463,
+            "n_support": 182,
+            "n_vertices": 13
+          }
+        ]
+      },
+      {
+        "series": "Shurtape_Gaffers_Tape_Silver_2_x_60_yd__noir",
+        "n_vertices": 74957,
+        "cloud_spacing": 0.0885,
+        "fit_s": 3.82,
+        "generated_fraction": 0.5026,
+        "fitted_fraction": 0.0,
+        "fitted_of_generated": 0.0,
+        "measured_before_icp_mm": {
+          "n": 37287,
+          "p50": 0.885,
+          "p90": 2.11
+        },
+        "measured_mm": {
+          "n": 37287,
+          "p50": 0.224,
+          "p90": 0.596
+        },
+        "fitted_before_mm": {
+          "n": 0
+        },
+        "fitted_after_mm": {
+          "n": 0
+        },
+        "generated_left_mm": {
+          "n": 37670,
+          "p50": 0.696,
+          "p90": 3.835
+        },
+        "primitives": []
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "n_vertices": 140061,
+        "cloud_spacing": 0.1541,
+        "fit_s": 8.23,
+        "generated_fraction": 0.3135,
+        "fitted_fraction": 0.0046,
+        "fitted_of_generated": 0.0147,
+        "measured_before_icp_mm": {
+          "n": 96155,
+          "p50": 0.804,
+          "p90": 1.684
+        },
+        "measured_mm": {
+          "n": 96155,
+          "p50": 0.337,
+          "p90": 1.075
+        },
+        "fitted_before_mm": {
+          "n": 645,
+          "p50": 0.275,
+          "p90": 0.859
+        },
+        "fitted_after_mm": {
+          "n": 645,
+          "p50": 0.167,
+          "p90": 1.124
+        },
+        "generated_left_mm": {
+          "n": 43261,
+          "p50": 0.649,
+          "p90": 5.618
+        },
+        "primitives": [
+          {
+            "kind": "plane",
+            "sigma": 0.1421,
+            "n_support": 240,
+            "n_vertices": 152
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1333,
+            "n_support": 131,
+            "n_vertices": 16
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1386,
+            "n_support": 125,
+            "n_vertices": 12
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1314,
+            "n_support": 54,
+            "n_vertices": 6
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1425,
+            "n_support": 42,
+            "n_vertices": 4
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1322,
+            "n_support": 208,
+            "n_vertices": 38
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1678,
+            "n_support": 164,
+            "n_vertices": 44
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1129,
+            "n_support": 32,
+            "n_vertices": 1
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.107,
+            "n_support": 39,
+            "n_vertices": 14
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1098,
+            "n_support": 298,
+            "n_vertices": 306
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1366,
+            "n_support": 69,
+            "n_vertices": 52
+          }
+        ]
+      },
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "n_vertices": 476237,
+        "cloud_spacing": 0.1147,
+        "fit_s": 20.5,
+        "generated_fraction": 0.1104,
+        "fitted_fraction": 0.0127,
+        "fitted_of_generated": 0.1154,
+        "measured_before_icp_mm": {
+          "n": 423670,
+          "p50": 0.268,
+          "p90": 0.596
+        },
+        "measured_mm": {
+          "n": 423670,
+          "p50": 0.134,
+          "p90": 0.461
+        },
+        "fitted_before_mm": {
+          "n": 6066,
+          "p50": 0.159,
+          "p90": 0.663
+        },
+        "fitted_after_mm": {
+          "n": 6066,
+          "p50": 0.108,
+          "p90": 0.404
+        },
+        "generated_left_mm": {
+          "n": 46501,
+          "p50": 0.355,
+          "p90": 1.251
+        },
+        "primitives": [
+          {
+            "kind": "plane",
+            "sigma": 0.0859,
+            "n_support": 56,
+            "n_vertices": 55
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0948,
+            "n_support": 127,
+            "n_vertices": 103
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1215,
+            "n_support": 83,
+            "n_vertices": 86
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.051,
+            "n_support": 63,
+            "n_vertices": 73
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0944,
+            "n_support": 224,
+            "n_vertices": 280
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1121,
+            "n_support": 62,
+            "n_vertices": 1
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1121,
+            "n_support": 92,
+            "n_vertices": 80
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0688,
+            "n_support": 480,
+            "n_vertices": 571
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0702,
+            "n_support": 94,
+            "n_vertices": 74
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0938,
+            "n_support": 69,
+            "n_vertices": 58
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0516,
+            "n_support": 176,
+            "n_vertices": 139
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0474,
+            "n_support": 117,
+            "n_vertices": 81
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1099,
+            "n_support": 30,
+            "n_vertices": 10
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0909,
+            "n_support": 2068,
+            "n_vertices": 2693
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1168,
+            "n_support": 463,
+            "n_vertices": 354
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1193,
+            "n_support": 294,
+            "n_vertices": 1
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0968,
+            "n_support": 187,
+            "n_vertices": 125
+          },
+          {
+            "kind": "cylinder",
+            "radius": 9.398979267629956,
+            "sigma": 0.1012,
+            "n_support": 188,
+            "n_vertices": 63
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1083,
+            "n_support": 127,
+            "n_vertices": 63
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.106,
+            "n_support": 92,
+            "n_vertices": 13
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0951,
+            "n_support": 71,
+            "n_vertices": 9
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1089,
+            "n_support": 56,
+            "n_vertices": 4
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0513,
+            "n_support": 47,
+            "n_vertices": 47
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0672,
+            "n_support": 74,
+            "n_vertices": 46
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0465,
+            "n_support": 39,
+            "n_vertices": 7
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1039,
+            "n_support": 109,
+            "n_vertices": 74
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0959,
+            "n_support": 40,
+            "n_vertices": 12
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0793,
+            "n_support": 68,
+            "n_vertices": 54
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0622,
+            "n_support": 101,
+            "n_vertices": 77
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0795,
+            "n_support": 142,
+            "n_vertices": 163
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0802,
+            "n_support": 137,
+            "n_vertices": 61
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0718,
+            "n_support": 65,
+            "n_vertices": 6
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1128,
+            "n_support": 60,
+            "n_vertices": 19
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0898,
+            "n_support": 79,
+            "n_vertices": 72
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0286,
+            "n_support": 75,
+            "n_vertices": 53
+          },
+          {
+            "kind": "cylinder",
+            "radius": 3.652437999875055,
+            "sigma": 0.1022,
+            "n_support": 136,
+            "n_vertices": 161
+          },
+          {
+            "kind": "cylinder",
+            "radius": 6.74983148096735,
+            "sigma": 0.0815,
+            "n_support": 50,
+            "n_vertices": 15
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1138,
+            "n_support": 176,
+            "n_vertices": 186
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.0795,
+            "n_support": 38,
+            "n_vertices": 5
+          },
+          {
+            "kind": "plane",
+            "sigma": 0.1103,
+            "n_support": 109,
+            "n_vertices": 72
+          }
+        ]
+      }
+    ]
+  }
+]
