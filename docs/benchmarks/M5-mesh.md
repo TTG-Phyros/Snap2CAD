@@ -47,8 +47,8 @@ Avec la fermeture, 16 trous sont bouchés sur Pony et 26 sur Hammer, soit un som
   pince) donnerait des faces qui se croisent. Essai écarté : garder la surface Poisson entière donne bien un
   mesh étanche, mais il enveloppe l'objet d'une nappe de la taille du cadre (volume de Hammer : 1 186 cm³).
 - **Orientation :** quelques régions restent retournées (3 arêtes incohérentes sur Pony, 16 sur Hammer, voir
-  `winding_consistent`). `trimesh.repair.fix_winding` les corrige, mais en 57 s sur Pony. C'est à traiter avec
-  l'export (#55), là où l'orientation compte (STL, STEP cousu).
+  `winding_consistent`). `trimesh.repair.fix_winding` les corrige, mais en 57 s sur Pony. C'est l'objet de #124,
+  à régler avant l'export (#55), là où l'orientation compte (STL, STEP cousu).
 - Les comptes de triangles varient de quelques unités d'un passage à l'autre (Poisson multifil d'Open3D).
 
 ## Limites

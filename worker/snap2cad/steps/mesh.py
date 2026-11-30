@@ -156,7 +156,7 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
             "n_vertices": len(verts),
             "n_triangles": len(tris),
             "watertight": watertight,
-            # Poisson laisse quelques régions d'orientation inversée (une dizaine d'arêtes sur 1 M) : voir #55.
+            # Poisson laisse quelques régions d'orientation inversée (une dizaine d'arêtes sur 1 M) : voir #124.
             "winding_consistent": bool(tm.is_winding_consistent),
             "cloud_spacing": round(spacing, 4),
             # Écart sommets → nuage, en unités du nuage (mm après `scale`).
