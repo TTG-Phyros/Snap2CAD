@@ -45,8 +45,9 @@ def main() -> None:
     entry = {
         "date": time.strftime("%Y-%m-%d"),
         "commit": commit,
-        "method": "mesh.run sur dense/fused.ply : Poisson criblé Open3D, élagage par densité (sans fermeture), "
-        "petites composantes retirées, attributs du point le plus proche ; écart = distance sommet → nuage",
+        "method": "mesh.run sur dense/fused.ply : Poisson criblé Open3D, élagage par densité, "
+        "petites composantes et arêtes non-manifold retirées, fermeture : trous ≤ max_hole_edges bouchés en éventail, "
+        "attributs du point le plus proche ; écart = distance sommet → nuage",
         "params": mesh.PARAMS,
         "series": rows,
     }
