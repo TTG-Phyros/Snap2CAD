@@ -92,9 +92,13 @@ def mask_crop(mask: np.ndarray, cam: pycolmap.Camera, und: pycolmap.Camera, marg
     return (int(x0), int(y0), int(x1), int(y1)), out.reshape(v.shape)
 
 
-def sources(tracks: Iterable[set[int]], ids: list[int], n: int) -> dict[int, list[int]]:
+def sources(
+    tracks: Iterable[set[int]], ids: list[int], n: int, axes: dict[int, np.ndarray]
+) -> tuple[dict[int, list[int]], list[int]]:
     """Pour chaque vue, les `n` vues (parmi `ids`) qui partagent le plus de points 3D (`tracks` : vues de
-    chaque point) avec elle."""
+    chaque point) avec elle. Une vue qui n'en partage aucun (objet sombre, peu de points `sparse`) prend les
+    `n` vues d'axe optique (`axes`, monde) le plus proche : une liste vide fait planter COLMAP (#130).
+    Retourne (sources, vues sources par la pose)."""
     keep, shared = set(ids), Counter()
     for t in tracks:
         seen = sorted(t & keep)
@@ -102,9 +106,11 @@ def sources(tracks: Iterable[set[int]], ids: list[int], n: int) -> dict[int, lis
             for b in seen[i + 1 :]:
                 shared[a, b] += 1
     score = lambda a, b: shared[min(a, b), max(a, b)]
-    return {
-        a: sorted((b for b in ids if b != a and score(a, b)), key=lambda b: -score(a, b))[:n] for a in ids
-    }
+    src = {a: sorted((b for b in ids if b != a and score(a, b)), key=lambda b: -score(a, b))[:n] for a in ids}
+    by_pose = [a for a in ids if not src[a]]
+    for a in by_pose:
+        src[a] = sorted((b for b in ids if b != a), key=lambda b: -axes[a] @ axes[b])[:n]
+    return src, by_pose
 
 
 def read_vis(path: Path) -> list[np.ndarray]:
@@ -288,7 +294,8 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
         raise RuntimeError(f"Reconstruction dense : moins de 2 vues avec un masque objet ({len(ids)})")
     rec.write(d / "sparse")
     tracks = ({e.image_id for e in pt.track.elements} for pt in rec.points3D.values())
-    src = sources(tracks, ids, s["num_src_images"])
+    axes = {i: rec.images[i].cam_from_world.rotation.matrix()[2] for i in ids}  # axe optique, monde
+    src, by_pose = sources(tracks, ids, s["num_src_images"], axes)
     name = lambda i: rec.images[i].name
     cfg = "".join(f"{name(i)}\n{', '.join(map(name, src[i]))}\n" for i in ids)
     (d / "stereo/patch-match.cfg").write_text(cfg, "utf-8")
@@ -342,6 +349,15 @@ def run(project: Project, params: dict[str, Any] | None = None) -> dict[str, Any
                 "code": "views_without_object",
                 "images": skipped,
                 "message": "Objet absent du masque sur certaines photos : vues écartées du dense.",
+            }
+        )
+    if by_pose:
+        checks.append(
+            {
+                "level": "warning",
+                "code": "views_without_shared_points",
+                "images": [name(i) for i in by_pose],
+                "message": "Aucun point commun avec les autres photos : vues voisines choisies par la pose.",
             }
         )
     project.record(
