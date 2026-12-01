@@ -144,3 +144,48 @@ def test_rigid_keeps_scale_error():
     np.testing.assert_allclose(R, R0, atol=1e-9)
     moved = src @ R.T + t
     np.testing.assert_allclose(np.ptp(moved @ R0, 0) * 1.01, np.ptp(dst @ R0, 0), rtol=1e-9)
+
+
+def test_reduce_points_keeps_min_spacing_and_coverage():
+    from scipy.spatial import cKDTree
+
+    pts = rng.uniform(0, 2, (3000, 3))
+    q = metrics.reduce_points(pts, 0.2)
+    assert len(q) < len(pts)
+    d, _ = cKDTree(q).query(q, k=2)
+    assert d[:, 1].min() >= 0.2  # aucun couple gardé plus proche que dst
+    assert cKDTree(q).query(pts)[0].max() <= 0.2  # chaque point écarté a un voisin gardé
+
+
+def test_dtu_scores_on_shifted_plane():
+    g = np.stack(np.meshgrid(np.arange(0, 50, 0.3), np.arange(0, 50, 0.3)), -1).reshape(-1, 2)
+    stl = np.c_[g, np.full(len(g), 10.0)]
+    below = np.c_[g[:100], np.full(100, -10.0)]  # sous le plan du sol : hors complétude
+    pred = np.r_[stl + [0, 0, 0.5], [[25, 25, 40.0]]]  # décalage de 0,5 mm + aberrant à 30 mm
+    bb = np.array([[-1.0, -1, -20], [60, 60, 60]])
+    obs = np.ones((62, 62, 81), bool)
+    obs[:, :, 50:] = False  # aberrant hors du masque d'observation
+    s = metrics.dtu_scores(pred, np.r_[stl, below], obs, bb, 1.0, np.array([0, 0, 1.0, 0]))
+    assert abs(s["accuracy_mm"] - 0.5) < 1e-6
+    assert abs(s["completeness_mm"] - 0.5) < 1e-6
+    assert s["n_pred_in_mask"] == len(stl)
+
+
+def test_visible_uses_nearest_voxel():
+    vol = np.zeros((4, 3, 2), bool)
+    vol[2, 1, 1] = True
+    vis = {
+        "min_pts": np.array([1.0, 0, 0]),
+        "voxel_size": 0.5,
+        "resolutions": np.array([4, 3, 2]),
+        "mask": vol,
+    }
+    pts = np.array([[2.0, 0.5, 0.5], [2.2, 0.6, 0.4], [1.0, 0, 0], [9, 9, 9]])
+    np.testing.assert_array_equal(metrics.visible(pts, vis), [True, True, False, False])
+
+
+def test_fscores_on_shifted_cloud():
+    gt = rng.uniform(0, 100, (2000, 3)) * [1, 1, 0]
+    s = metrics.fscores(gt + [0, 0, 1.0], gt, (0.5, 2.5))
+    assert abs(s["chamfer"] - 2.0) < 1e-9
+    assert s["0.5"]["f1"] == 0.0 and s["2.5"]["f1"] == 1.0
