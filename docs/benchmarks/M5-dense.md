@@ -68,6 +68,24 @@ La non-distorsion prend 4 à 5 s et la fusion 7 à 9 s. Presque tout le temps va
 - **Hors périmètre :** la précision et la complétude du nuage (DTU, MobileBrick, synthétique) relèvent de #56
   et #57. OpenMVS pour Mac reste à brancher avec le portage Mac.
 
+## Vues sans point partagé (#130)
+
+Sur les objets noirs, `sparse` compte peu de points, et certaines vues n'en partagent aucun avec les autres.
+`dense` écrivait alors une ligne de sources vide dans `patch-match.cfg`. COLMAP sautait cette ligne et
+décalait la lecture, puis `patch_match_stereo` plantait (`0xC0000409`). Désormais, une telle vue prend comme
+sources les `num_src_images` vues dont l'axe optique est le plus proche. Elle reste dans le dense et apparaît
+dans les `checks` (`views_without_shared_points`, niveau warning).
+
+Mesures du 2026-11-30, profil `degraded`, RTX 3060 Laptop 6 Go, `sparse` de `ba` (graine 0) :
+
+| Série (`noir`) | Avant | Vues sans point partagé | Points | PatchMatch | Fusion |
+|---|---|---|---|---|---|
+| Ecoforms Plant Container | plantage | 7 / 20 | 14 199 | 935 s | 12 s |
+| Shurtape Gaffers Tape | plantage | 4 / 20 | 25 865 | 1 519 s | 13 s |
+
+Ces vues produisent-elles des cartes de profondeur utiles ? Ce n'est pas mesuré ici : la complétude relève
+de #56 et #57.
+
 ## Pire cas et réglages (#122)
 
 Mesures du 2026-11-30, RTX 3060 Laptop 6 Go (environ 1 Go occupé au lancement), série Pony

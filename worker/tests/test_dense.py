@@ -55,8 +55,20 @@ def test_mask_crop_identity_without_distortion():
 
 def test_sources_rank_by_shared_points():
     tracks = [{1, 2}] * 5 + [{1, 3}] * 2 + [{2, 3, 4}] * 3 + [{1, 9}] * 10  # vue 9 écartée
-    src = dense.sources(tracks, [1, 2, 3, 4], n=2)
+    axes = dict.fromkeys([1, 2, 3, 4], np.array([0.0, 0, 1]))
+    src, by_pose = dense.sources(tracks, [1, 2, 3, 4], n=2, axes=axes)
     assert src == {1: [2, 3], 2: [1, 3], 3: [2, 4], 4: [2, 3]}  # égalité : ordre de `ids`
+    assert by_pose == []
+
+
+def test_sources_by_pose_without_shared_points():
+    """#130 : une vue sans point commun prend les vues d'axe le plus proche, jamais une liste vide."""
+    deg = lambda a: np.array([np.sin(np.radians(a)), 0, np.cos(np.radians(a))])
+    axes = {1: deg(0), 2: deg(20), 3: deg(90), 4: deg(-30)}
+    src, by_pose = dense.sources([{1, 2}] * 3 + [{2, 3}], [1, 2, 3, 4], n=2, axes=axes)
+    assert by_pose == [4]
+    assert src[4] == [1, 2]  # 30° puis 50°, la vue 3 (120°) écartée
+    assert src[1] == [2] and all(src.values())
 
 
 def test_read_vis(tmp_path):
