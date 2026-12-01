@@ -134,3 +134,13 @@ def test_inner_point_stays_inside_concave_mask():
     assert c_shape[int(y), int(x)] and 120 < np.hypot(x - 300, y - 200) < 160
     x, y = inner_point((abs(u - 300) < 200) & (abs(v - 200) < 40))
     assert abs(y - 200) < 8
+
+
+def test_rigid_keeps_scale_error():
+    src = rng.normal(size=(50, 3)) * 100
+    R0, t0 = rot([1, 2, 3], 40), np.array([5.0, -7.0, 2.0])
+    dst = 1.01 * src @ R0.T + t0  # src trop petit de 1 %
+    R, t = metrics.rigid(src, dst)
+    np.testing.assert_allclose(R, R0, atol=1e-9)
+    moved = src @ R.T + t
+    np.testing.assert_allclose(np.ptp(moved @ R0, 0) * 1.01, np.ptp(dst @ R0, 0), rtol=1e-9)

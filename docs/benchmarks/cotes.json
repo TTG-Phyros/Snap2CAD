@@ -1,0 +1,328 @@
+[
+  {
+    "date": "2026-12-01",
+    "commit": "9f6a107",
+    "method": "hors-tout des sommets mesurés dans le repère objet ; mesh recalé sans échelle (déplacement d'Umeyama sur les centres des caméras, puis ICP rigide point-à-plan) ; erreur = mesh − modèle",
+    "summary": {
+      "n_series": 8,
+      "n_cotes": 24,
+      "p50_mm": 1.82,
+      "p90_mm": 12.546,
+      "max_mm": 247.963
+    },
+    "series": [
+      {
+        "series": "Cole_Hardware_Hammer_Black__base",
+        "dense": {
+          "profile": "degraded",
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_measured": 105041,
+        "measured_fraction": 0.7026,
+        "scale_ratio_cameras": 0.98357,
+        "icp_fitness": 0.959,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 291.707,
+            "mesh_mm": 283.29,
+            "error_mm": -8.417,
+            "error_scale_removed_mm": -13.07,
+            "gt_covered_mm": 279.836
+          },
+          {
+            "axis": "y",
+            "gt_mm": 60.032,
+            "mesh_mm": 57.334,
+            "error_mm": -2.698,
+            "error_scale_removed_mm": -3.639,
+            "gt_covered_mm": 57.507
+          },
+          {
+            "axis": "z",
+            "gt_mm": 96.066,
+            "mesh_mm": 96.411,
+            "error_mm": 0.345,
+            "error_scale_removed_mm": -1.239,
+            "gt_covered_mm": 95.646
+          }
+        ]
+      },
+      {
+        "series": "Cole_Hardware_Mug_Classic_Blue__base",
+        "dense": {
+          "profile": "degraded",
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_measured": 186709,
+        "measured_fraction": 0.7876,
+        "scale_ratio_cameras": 0.99995,
+        "icp_fitness": 1.0,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 165.662,
+            "mesh_mm": 161.017,
+            "error_mm": -4.645,
+            "error_scale_removed_mm": -4.653,
+            "gt_covered_mm": 162.458
+          },
+          {
+            "axis": "y",
+            "gt_mm": 125.54,
+            "mesh_mm": 125.456,
+            "error_mm": -0.084,
+            "error_scale_removed_mm": -0.09,
+            "gt_covered_mm": 124.456
+          },
+          {
+            "axis": "z",
+            "gt_mm": 94.769,
+            "mesh_mm": 79.283,
+            "error_mm": -15.486,
+            "error_scale_removed_mm": -15.49,
+            "gt_covered_mm": 80.904
+          }
+        ]
+      },
+      {
+        "series": "Ecoforms_Plant_Container_Quadra_Turquoise_QP12__base",
+        "dense": {
+          "profile": "degraded",
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_measured": 8494,
+        "measured_fraction": 0.2803,
+        "scale_ratio_cameras": 0.99174,
+        "icp_fitness": 0.909,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 199.802,
+            "mesh_mm": 200.169,
+            "error_mm": 0.367,
+            "error_scale_removed_mm": -1.287,
+            "gt_covered_mm": 199.655
+          },
+          {
+            "axis": "y",
+            "gt_mm": 199.694,
+            "mesh_mm": 205.452,
+            "error_mm": 5.758,
+            "error_scale_removed_mm": 4.061,
+            "gt_covered_mm": 199.491
+          },
+          {
+            "axis": "z",
+            "gt_mm": 282.694,
+            "mesh_mm": 34.731,
+            "error_mm": -247.963,
+            "error_scale_removed_mm": -248.249,
+            "gt_covered_mm": 33.989
+          }
+        ]
+      },
+      {
+        "series": "Shurtape_Gaffers_Tape_Silver_2_x_60_yd__base",
+        "dense": {
+          "profile": "degraded",
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_measured": 397408,
+        "measured_fraction": 0.7964,
+        "scale_ratio_cameras": 0.98874,
+        "icp_fitness": 1.0,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 153.558,
+            "mesh_mm": 154.058,
+            "error_mm": 0.5,
+            "error_scale_removed_mm": -1.234,
+            "gt_covered_mm": 152.633
+          },
+          {
+            "axis": "y",
+            "gt_mm": 152.784,
+            "mesh_mm": 153.757,
+            "error_mm": 0.973,
+            "error_scale_removed_mm": -0.758,
+            "gt_covered_mm": 152.547
+          },
+          {
+            "axis": "z",
+            "gt_mm": 50.8,
+            "mesh_mm": 50.4,
+            "error_mm": -0.4,
+            "error_scale_removed_mm": -0.968,
+            "gt_covered_mm": 50.21
+          }
+        ]
+      },
+      {
+        "series": "Cole_Hardware_Hammer_Black__noir",
+        "dense": {
+          "profile": "degraded",
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_measured": 96155,
+        "measured_fraction": 0.6865,
+        "scale_ratio_cameras": 1.00592,
+        "icp_fitness": 0.968,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 291.707,
+            "mesh_mm": 277.391,
+            "error_mm": -14.316,
+            "error_scale_removed_mm": -12.674,
+            "gt_covered_mm": 280.299
+          },
+          {
+            "axis": "y",
+            "gt_mm": 60.032,
+            "mesh_mm": 55.859,
+            "error_mm": -4.173,
+            "error_scale_removed_mm": -3.843,
+            "gt_covered_mm": 57.496
+          },
+          {
+            "axis": "z",
+            "gt_mm": 96.066,
+            "mesh_mm": 97.106,
+            "error_mm": 1.04,
+            "error_scale_removed_mm": 1.615,
+            "gt_covered_mm": 84.402
+          }
+        ]
+      },
+      {
+        "series": "Ecoforms_Plant_Container_Quadra_Turquoise_QP12__noir",
+        "dense": {
+          "profile": "degraded",
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_measured": 28374,
+        "measured_fraction": 0.4885,
+        "scale_ratio_cameras": 0.99485,
+        "icp_fitness": 0.971,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 199.802,
+            "mesh_mm": 198.045,
+            "error_mm": -1.757,
+            "error_scale_removed_mm": -2.776,
+            "gt_covered_mm": 199.571
+          },
+          {
+            "axis": "y",
+            "gt_mm": 199.694,
+            "mesh_mm": 201.577,
+            "error_mm": 1.883,
+            "error_scale_removed_mm": 0.845,
+            "gt_covered_mm": 199.642
+          },
+          {
+            "axis": "z",
+            "gt_mm": 282.694,
+            "mesh_mm": 285.58,
+            "error_mm": 2.886,
+            "error_scale_removed_mm": 1.416,
+            "gt_covered_mm": 281.336
+          }
+        ]
+      },
+      {
+        "series": "Pony_C_Clamp_1440__base",
+        "dense": {
+          "profile": "full",
+          "max_image_size": 3200,
+          "num_src_images": 20,
+          "num_samples": 10
+        },
+        "n_measured": 423670,
+        "measured_fraction": 0.8896,
+        "scale_ratio_cameras": 0.99941,
+        "icp_fitness": 1.0,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 202.217,
+            "mesh_mm": 200.965,
+            "error_mm": -1.252,
+            "error_scale_removed_mm": -1.37,
+            "gt_covered_mm": 201.936
+          },
+          {
+            "axis": "y",
+            "gt_mm": 172.759,
+            "mesh_mm": 172.71,
+            "error_mm": -0.049,
+            "error_scale_removed_mm": -0.151,
+            "gt_covered_mm": 172.735
+          },
+          {
+            "axis": "z",
+            "gt_mm": 27.387,
+            "mesh_mm": 27.261,
+            "error_mm": -0.126,
+            "error_scale_removed_mm": -0.142,
+            "gt_covered_mm": 26.925
+          }
+        ]
+      },
+      {
+        "series": "Shurtape_Gaffers_Tape_Silver_2_x_60_yd__noir",
+        "dense": {
+          "profile": "degraded",
+          "max_image_size": 2400,
+          "num_src_images": 10,
+          "num_samples": 15
+        },
+        "n_measured": 37287,
+        "measured_fraction": 0.4974,
+        "scale_ratio_cameras": 1.01859,
+        "icp_fitness": 1.0,
+        "cotes": [
+          {
+            "axis": "x",
+            "gt_mm": 153.558,
+            "mesh_mm": 151.506,
+            "error_mm": -2.052,
+            "error_scale_removed_mm": 0.764,
+            "gt_covered_mm": 152.537
+          },
+          {
+            "axis": "y",
+            "gt_mm": 152.784,
+            "mesh_mm": 144.552,
+            "error_mm": -8.232,
+            "error_scale_removed_mm": -5.544,
+            "gt_covered_mm": 147.452
+          },
+          {
+            "axis": "z",
+            "gt_mm": 50.8,
+            "mesh_mm": 50.421,
+            "error_mm": -0.379,
+            "error_scale_removed_mm": 0.558,
+            "gt_covered_mm": 50.766
+          }
+        ]
+      }
+    ]
+  }
+]

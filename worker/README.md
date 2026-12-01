@@ -37,6 +37,7 @@ uv run --project worker python -u -m tools.eval.dense   # VRAM/temps en profils 
 uv run --project worker python -u -m tools.eval.mesh    # maillage : temps, taille, écart au nuage (docs/benchmarks/mesh.json)
 uv run --project worker python -u -m tools.eval.export  # exports : temps, tailles, relecture, écart du STEP (docs/benchmarks/export.json)
 uv run --project worker python -u -m tools.eval.primitives  # primitives sur le comblé : écart à la vérité terrain (docs/benchmarks/primitives.json)
+uv run --project worker python -u -m tools.eval.cotes       # cotes hors-tout du mesh contre le modèle (docs/benchmarks/cotes.json)
 ```
 
 Au premier chargement, VGGT est converti en bf16 dans `<magasin>/vggt-1b-bf16/` (≈ 2,5 Go, une seule fois).
