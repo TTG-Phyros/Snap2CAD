@@ -16,6 +16,12 @@ def umeyama(src: np.ndarray, dst: np.ndarray) -> tuple[float, np.ndarray, np.nda
     return s, R, md - s * R @ ms
 
 
+def rigid(src: np.ndarray, dst: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Déplacement (R, t) d'Umeyama sans échelle : garde l'erreur d'échelle de `src` (mesure des cotes)."""
+    _, R, _ = umeyama(src, dst)
+    return R, dst.mean(0) - R @ src.mean(0)
+
+
 def camera_centers(extrinsic: np.ndarray) -> np.ndarray:
     R, t = extrinsic[:, :3, :3], extrinsic[:, :3, 3]
     return -np.einsum("nji,nj->ni", R, t)
