@@ -65,8 +65,8 @@ La non-distorsion prend 4 à 5 s et la fusion 7 à 9 s. Presque tout le temps va
   (plan §4.5), qui part de `n_views` et `tri_angle_deg`.
 - **Profil `full` mesuré sur une carte de 6 Go,** et non sur la RTX 4060 de 8 Go. Le pic en plein cadre
   (3,7 Go) laisse une large marge sous le budget de 8 Go.
-- **Hors périmètre :** la précision et la complétude du nuage (DTU, MobileBrick, synthétique) relèvent de #56
-  et #57. OpenMVS pour Mac reste à brancher avec le portage Mac.
+- **Erreur de forme du nuage :** DTU et MobileBrick dans « Erreur de forme : DTU et MobileBrick (#56) » plus bas,
+  synthétique dans `M5-cotes.md` (#57). OpenMVS pour Mac reste à brancher avec le portage Mac.
 
 ## Vues sans point partagé (#130)
 
@@ -157,3 +157,101 @@ Commande de contrôle :
 **Temps par série (`num_samples` = 15) :** 21 à 22 min en `degraded` (Pony et Hammer, mesures de ce jour)
 et 27 à 29 min en `full` (mesures de #52), avec un recadrage sur l'objet. Pour un objet plein cadre, compter
 jusqu'à 27 min en `degraded` et 58 min en `full`.
+
+## Erreur de forme : DTU et MobileBrick (#56)
+
+Mesures du 2026-12-01 (commit `4bd731d`), RTX 3060 Laptop 6 Go, profil `degraded`. Données brutes :
+[`dense_accuracy.json`](dense_accuracy.json). Commande :
+`uv run --project worker python -u -m tools.eval.dense_accuracy --dtu-baselines`.
+
+**Critères (plan §9.4) : non atteints.**
+- **DTU, « comparable ou meilleure que notre référence COLMAP seule » :** comparable sur scan1 (0,641 contre
+  0,624 mm), nettement moins bon sur scan6 (0,674 contre 0,528 mm). En moyenne : 0,657 contre 0,576 mm (+14 %).
+- **MobileBrick, « F1 à 2,5 mm ≥ référence publiée » :** 63,2 % sur 5 séquences, contre 71,08 % publiés pour
+  COLMAP. La précision est bonne (77 à 99 % à 2,5 mm). C'est le rappel qui manque (32 à 80 %).
+
+### Méthode (`tools/eval/dense_accuracy.py`)
+
+- **Séries :** les projets d'évaluation de M1 et M3 (`datasets/_eval/<scène>.s2c`, 20 vues réparties sur la
+  série, `sparse/` de `ba`), copiés dans `datasets/_eval/dense_acc/`, puis `dense` en profil `degraded`.
+  MobileBrick : les 5 premières séquences du split test par ordre alphabétique, sans choix sur les résultats.
+- **Notre référence COLMAP seule (DTU) :** SfM COLMAP 3.11.1 par défaut (SIFT, caméra unique `SIMPLE_RADIAL`,
+  appariement exhaustif, `mapper`) sur les mêmes 20 images, puis le même `dense`. Les 20 vues sont recalées
+  dans les deux cas. Seul le `sparse/` change.
+- **Masques :** DTU sans masque (masque plein), comme le protocole officiel, où `ObsMask` filtre la précision.
+  MobileBrick avec les masques objet du jeu, pour isoler le dense du détourage (évalué en M2).
+- **Alignement :** pas de pièce ni de carte sur ces jeux, donc le nuage (unités `sparse/`) est aligné sur la vérité
+  terrain par une similitude d'Umeyama sur les centres des caméras (résidu médian 0,8 à 1,0 mm sur DTU, 1,3 à
+  2,6 mm sur MobileBrick). On mesure la forme, pas l'échelle (M4). L'erreur d'alignement entre dans la mesure,
+  de la même façon pour Snap2CAD et pour COLMAP seul.
+- **DTU :** portage Python de `PointCompareMain.m` et `ComputeStat_web.m` (code officiel du SampleSet) :
+  sous-échantillonnage à 0,2 mm (`reducePts_haa`), précision = distance nuage → vérité terrain des points dans
+  `ObsMask`, complétude = distance vérité terrain → nuage des points au-dessus du plan du sol, distances
+  ≥ 20 mm écartées. Moyennes en mm.
+- **MobileBrick :** `evaluations/evaluate_3d.py` du dépôt officiel, avec un nuage à la place du mesh : ICP
+  point-à-point à 20 mm (10 itérations, gardé si fitness > 0,99, ce qui a été le cas pour les 5 séquences),
+  nuage limité au volume de visibilité (voxel le plus proche), 100 000 points tirés au hasard dans le nuage et
+  100 000 points Poisson sur le mesh de vérité terrain. Précision et rappel à 0,5 / 1 / 2,5 / 5 mm, chanfrein =
+  somme des deux distances moyennes.
+- **Contrôle du portage DTU :** les nuages des trois méthodes de l'article DTU, fournis avec le SampleSet,
+  repassés dans la même fonction (tableau plus bas). Le classement attendu est retrouvé : Tola la plus précise,
+  Camp la plus complète, et les écarts restent sous le millimètre. Tests unitaires des métriques dans
+  `worker/tests/test_eval.py` (plan décalé de 0,5 mm, nuage décalé de 1 mm, volume de visibilité).
+
+### DTU (mm, plus bas = meilleur)
+
+| Scan | `sparse/` | Précision | Complétude | Globale | Préc. (méd.) | Compl. (méd.) | Points | Dense |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | Snap2CAD (`ba`) | 0,518 | 0,764 | **0,641** | 0,469 | 0,748 | 1 080 958 | 772 s |
+| 1 | COLMAP seul | 0,519 | 0,729 | **0,624** | 0,476 | 0,715 | 1 039 469 | 849 s |
+| 6 | Snap2CAD (`ba`) | 0,511 | 0,837 | **0,674** | 0,394 | 0,673 | 1 109 873 | 877 s |
+| 6 | COLMAP seul | 0,386 | 0,671 | **0,528** | 0,300 | 0,539 | 1 090 042 | 885 s |
+
+Globale = moyenne de la précision et de la complétude. SfM COLMAP : 13 à 14 s. Pic VRAM du dense : 817 à 900 Mo.
+
+**Méthodes de l'article DTU (contrôle du portage, nuages fournis, 49 vues ou plus) :**
+
+| Scan | Méthode | Précision | Complétude | Globale |
+|---|---|---:|---:|---:|
+| 1 | Furu | 0,345 | 0,407 | 0,376 |
+| 1 | Tola | 0,223 | 0,453 | 0,338 |
+| 1 | Camp | 0,504 | 0,178 | 0,341 |
+| 6 | Furu | 0,389 | 0,515 | 0,452 |
+| 6 | Tola | 0,267 | 0,614 | 0,440 |
+| 6 | Camp | 0,648 | 0,262 | 0,455 |
+
+### MobileBrick (F1 en %, plus haut = meilleur)
+
+| Séquence | Préc. 2,5 | Rappel 2,5 | F1 0,5 | F1 1 | **F1 2,5** | F1 5 | Chanfrein | Résidu caméras | Dense |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| aston | 93,5 | 39,0 | 11,1 | 29,1 | **55,0** | 72,3 | 7,86 mm | 1,50 mm | 689 s |
+| audi | 99,5 | 80,1 | 39,9 | 66,9 | **88,7** | 96,8 | 2,26 mm | 2,00 mm | 341 s |
+| beetles | 94,3 | 52,4 | 10,7 | 32,3 | **67,4** | 87,3 | 4,85 mm | 1,38 mm | 557 s |
+| big_ben | 77,3 | 32,1 | 2,0 | 11,6 | **45,3** | 71,5 | 11,37 mm | 2,55 mm | 819 s |
+| boat | 92,9 | 43,7 | 11,2 | 29,4 | **59,4** | 75,8 | 6,81 mm | 1,28 mm | 586 s |
+| **Moyenne** | | | 15,0 | 33,8 | **63,2** | 80,7 | 6,63 mm | | |
+| COLMAP, article (18 séq.) | 74,89 | 68,20 | | | **71,08** | 88,71 | 5,26 mm | | |
+| NeuS, article (18 séq.) | 77,35 | 70,85 | | | **73,74** | 89,30 | 4,74 mm | | |
+
+Référence publiée : MobileBrick, Li et al., CVPR 2023 (arXiv 2303.01932v2), tableau 2. Pic VRAM du dense :
+410 à 1 040 Mo.
+
+### Lecture
+
+- **DTU scan6 : l'écart vient du `sparse/`, pas du dense.** Le dense est le même, et les nuages ont la même taille.
+  Pourtant, les poses de `ba` sont plus proches de la vérité terrain (rotation médiane 0,17° contre 0,64° pour
+  COLMAP seul). Une piste : sur ces images rectifiées (distorsion nulle), `ba` estime une distorsion radiale
+  k = 0,025 à 0,033, contre 0,010 à 0,011 pour COLMAP. Une erreur d'intrinsèques déforme les cartes de
+  profondeur sans gêner l'alignement des centres. Ce n'est pas démontré ici. Suite : #137.
+- **MobileBrick : le rappel limite le F1.** La précision à 2,5 mm (93 % en médiane) dépasse celle de COLMAP
+  dans l'article (74,89 %), mais le rappel (44 % en médiane) est très en dessous (68,20 %). Le jeu fournit 43 à
+  134 images par séquence (78 en moyenne), et l'article ne dit pas en prendre moins. Nous en prenons 20, ce qui
+  laisse des parties peu vues. Le chanfrein somme les deux directions, si bien que ces trous le dégradent aussi.
+  Suite : #138.
+- **Précision fine faible à 0,5 et 1 mm sur MobileBrick (F1 de 15 et 34 %).** Le résidu d'alignement des caméras
+  (1,3 à 2,6 mm) est du même ordre que ces seuils. L'ICP ne corrige que le déplacement rigide, pas l'échelle.
+  big_ben, le résidu le plus fort (2,55 mm), a la précision la plus basse. Sur un projet réel, l'échelle vient de
+  la pièce ou de la carte (M4), et non de cet alignement.
+- **Comparaison avec l'article :** 5 séquences sur 18 et 20 vues par séquence. L'écart à 71,08 % est trop
+  grand (−7,9 points) pour venir seulement du choix des séquences, mais il faudrait les 18 séquences pour le
+  chiffrer exactement.
