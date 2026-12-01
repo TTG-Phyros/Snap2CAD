@@ -34,6 +34,7 @@ COLMAP 3.11.1 CUDA, extrait dans `<magasin>/colmap/` (ou chemin de `colmap.exe` 
 gh release download 3.11.1 --repo colmap/colmap --pattern colmap-x64-windows-cuda.zip
 unzip colmap-x64-windows-cuda.zip -d "$SNAP2CAD_MODELS/colmap"   # → colmap/bin/colmap.exe
 uv run --project worker python -u -m tools.eval.dense   # VRAM/temps en profils full et degraded (docs/benchmarks/dense.json)
+uv run --project worker python -u -m tools.eval.dense_accuracy --dtu-baselines  # forme du dense : DTU (précision, complétude) et MobileBrick (F-score) (docs/benchmarks/dense_accuracy.json)
 uv run --project worker python -u -m tools.eval.mesh    # maillage : temps, taille, écart au nuage (docs/benchmarks/mesh.json)
 uv run --project worker python -u -m tools.eval.export  # exports : temps, tailles, relecture, écart du STEP (docs/benchmarks/export.json)
 uv run --project worker python -u -m tools.eval.primitives  # primitives sur le comblé : écart à la vérité terrain (docs/benchmarks/primitives.json)
